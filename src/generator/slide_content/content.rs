@@ -1,5 +1,6 @@
 //! SlideContent struct for complex presentations
 
+use crate::exc::PptxError;
 use crate::generator::charts::Chart;
 use crate::generator::connectors::Connector;
 use crate::generator::images::Image;
@@ -339,6 +340,28 @@ impl SlideContent {
     pub fn add_video(mut self, video: Video) -> Self {
         self.videos.push(video);
         self
+    }
+
+    /// Add a linked YouTube video using the default content-area placement.
+    ///
+    /// The video is played from the Internet and requires a recent PowerPoint
+    /// version with online-media support.
+    ///
+    /// ```
+    /// use ppt_rs::SlideContent;
+    ///
+    /// let slide = SlideContent::new("Video")
+    ///     .add_youtube("https://youtu.be/Dph6ynRVyUc")
+    ///     .unwrap();
+    /// ```
+    pub fn add_youtube(mut self, url: &str) -> Result<Self, PptxError> {
+        let video = Video::from_youtube(url).ok_or_else(|| {
+            PptxError::InvalidValue(
+                "Expected a valid HTTPS YouTube watch, short, or embed URL".to_string(),
+            )
+        })?;
+        self.videos.push(video);
+        Ok(self)
     }
 
     /// Add multiple videos to the slide

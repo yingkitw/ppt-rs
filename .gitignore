@@ -38,3 +38,4 @@ examples/output/
 
 # Keep sample files used by tests/examples
 !samples/*.pptx
+!fuzz/corpus/read_pptx/*.pptx

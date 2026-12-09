@@ -2,10 +2,11 @@
 //!
 //! High-level API for working with PowerPoint presentations.
 
-use crate::exc::{PptxError, Result, messages};
+use crate::exc::{messages, PptxError, Result};
 use crate::export::html::export_to_html;
 use crate::generator::{
-    Image, PresentationSettings, PresentationTheme, SlideContent, create_pptx_with_settings,
+    create_pptx_with_settings, Image, PresentationSettings, PresentationTheme, SlideContent,
+    TableBuilder,
 };
 use crate::import::import_pptx;
 use std::path::Path;
@@ -47,6 +48,35 @@ impl Presentation {
     /// Add a slide to the presentation
     pub fn add_slide(mut self, slide: SlideContent) -> Self {
         self.slides.push(slide);
+        self
+    }
+
+    /// Add a table across as many slides as needed, repeating its first
+    /// `header_rows` rows on continuation slides.
+    ///
+    /// ```rust
+    /// use ppt_rs::{Presentation, TableBuilder};
+    ///
+    /// let mut table = TableBuilder::new(vec![2_000_000, 2_000_000])
+    ///     .add_simple_row(vec!["Item", "Value"]);
+    /// for _ in 0..30 {
+    ///     table = table.add_simple_row(vec!["Example", "42"]);
+    /// }
+    ///
+    /// let presentation = Presentation::with_title("Inventory")
+    ///     .add_table_pages("Items", table, 1);
+    /// assert!(presentation.slide_count() > 1);
+    /// ```
+    pub fn add_table_pages(mut self, title: &str, table: TableBuilder, header_rows: usize) -> Self {
+        for (page_index, table) in table.build_pages(header_rows).into_iter().enumerate() {
+            let page_title = if page_index == 0 {
+                title.to_string()
+            } else {
+                format!("{title} (continued)")
+            };
+            self.slides
+                .push(SlideContent::new(&page_title).table(table));
+        }
         self
     }
 

@@ -1,10 +1,10 @@
 //! Media registry, relationship planning, and chart metadata for PPTX assembly.
 
-use super::LazySlideSource;
 use super::super::media_registry::MediaRegistry;
 use super::super::package_xml::table_styles_rel_id;
 use super::super::slide_content::SlideContent;
 use super::super::template::PptxTemplate;
+use super::LazySlideSource;
 use crate::core::append_usize;
 use crate::exc::{PptxError, Result};
 use crate::generator::slide_content::presentation_settings::PresentationSettings;
@@ -37,8 +37,10 @@ pub(crate) fn build_media_registry(slides: &[SlideContent]) -> MediaRegistry {
 /// parts get written and rel targets resolve. Failures surface at plan time.
 fn register_slide_media(registry: &mut MediaRegistry, slide: &SlideContent) {
     for video in &slide.videos {
-        if let Ok((bytes, ext)) = read_media_source(&video.source) {
-            registry.media_number(&bytes, &ext);
+        if !video.is_online() {
+            if let Ok((bytes, ext)) = read_media_source(&video.source) {
+                registry.media_number(&bytes, &ext);
+            }
         }
         if let Ok((poster, ext)) = media_poster_bytes(video.poster.as_ref()) {
             registry.image_number(&poster, &ext);
@@ -68,7 +70,10 @@ pub(crate) fn build_media_registry_lazy(slides: &dyn LazySlideSource) -> MediaRe
     registry
 }
 
-pub(crate) fn slide_image_rel_targets(slide: &SlideContent, registry: &MediaRegistry) -> Vec<(usize, String)> {
+pub(crate) fn slide_image_rel_targets(
+    slide: &SlideContent,
+    registry: &MediaRegistry,
+) -> Vec<(usize, String)> {
     let mut images = Vec::with_capacity(slide.images.len());
     for image in &slide.images {
         if let Some(bytes) = image.get_bytes() {
@@ -152,24 +157,14 @@ pub(crate) fn slide_media_plan(
     let mut plan = SlideMediaPlan::empty();
     let mut rid = media_rid_base;
 
-    let elements: Vec<(&String, Option<&String>, bool)> = slide
+    let elements: Vec<(&String, Option<&String>, bool, bool)> = slide
         .videos
         .iter()
-        .map(|v| (&v.source, v.poster.as_ref(), true))
-        .chain(slide.audios.iter().map(|a| (&a.source, None, false)))
+        .map(|v| (&v.source, v.poster.as_ref(), true, v.is_online()))
+        .chain(slide.audios.iter().map(|a| (&a.source, None, false, false)))
         .collect();
 
-    for (poster_slot, (source, poster, is_video)) in elements.into_iter().enumerate() {
-        let (bytes, ext) = read_media_source(source)?;
-        if is_video && super::super::media::VideoFormat::from_extension(&ext).is_none()
-            || !is_video && super::super::media::AudioFormat::from_extension(&ext).is_none()
-        {
-            return Err(PptxError::Generic(format!(
-                "Unsupported media extension \".{ext}\" for \"{source}\""
-            )));
-        }
-        let media_num = registry.media_number(&bytes, &ext);
-
+    for (poster_slot, (source, poster, is_video, is_online)) in elements.into_iter().enumerate() {
         let (poster_bytes, poster_ext) = media_poster_bytes(poster)?;
         let poster_num = registry.image_number(&poster_bytes, &poster_ext);
         plan.poster_entries.push((poster_num, poster_ext));
@@ -182,22 +177,46 @@ pub(crate) fn slide_media_plan(
             image_rel_start + resolved_image_count + poster_slot
         );
 
-        let rel_type = if is_video {
-            super::super::package_xml::VIDEO_REL_TYPE
+        if is_online {
+            plan.rels_xml
+                .push(super::super::package_xml::external_media_relationship_xml(
+                    &link_rid,
+                    super::super::package_xml::VIDEO_REL_TYPE,
+                    source,
+                ));
+            plan.rels_xml
+                .push(super::super::package_xml::external_media_relationship_xml(
+                    &embed_rid,
+                    super::super::package_xml::ONLINE_MEDIA_REL_TYPE,
+                    source,
+                ));
         } else {
-            super::super::package_xml::AUDIO_REL_TYPE
-        };
-        plan.rels_xml
-            .push(super::super::package_xml::media_relationship_xml(
-                &link_rid, rel_type, media_num, &ext,
-            ));
-        plan.rels_xml
-            .push(super::super::package_xml::media_relationship_xml(
-                &embed_rid,
-                super::super::package_xml::MEDIA_REL_TYPE,
-                media_num,
-                &ext,
-            ));
+            let (bytes, ext) = read_media_source(source)?;
+            if is_video && super::super::media::VideoFormat::from_extension(&ext).is_none()
+                || !is_video && super::super::media::AudioFormat::from_extension(&ext).is_none()
+            {
+                return Err(PptxError::Generic(format!(
+                    "Unsupported media extension \".{ext}\" for \"{source}\""
+                )));
+            }
+            let media_num = registry.media_number(&bytes, &ext);
+            let rel_type = if is_video {
+                super::super::package_xml::VIDEO_REL_TYPE
+            } else {
+                super::super::package_xml::AUDIO_REL_TYPE
+            };
+            plan.rels_xml
+                .push(super::super::package_xml::media_relationship_xml(
+                    &link_rid, rel_type, media_num, &ext,
+                ));
+            plan.rels_xml
+                .push(super::super::package_xml::media_relationship_xml(
+                    &embed_rid,
+                    super::super::package_xml::MEDIA_REL_TYPE,
+                    media_num,
+                    &ext,
+                ));
+        }
 
         plan.rel_ids.push(super::super::media::MediaRelIds {
             link_rid,
@@ -257,14 +276,19 @@ pub(crate) fn debug_assert_package_valid(bytes: &[u8]) {
 
 #[cfg(not(debug_assertions))]
 pub(crate) fn debug_assert_package_valid(_bytes: &[u8]) {}
-pub(crate) fn resolve_layout_number(slide: &SlideContent, template: Option<&PptxTemplate>) -> usize {
+pub(crate) fn resolve_layout_number(
+    slide: &SlideContent,
+    template: Option<&PptxTemplate>,
+) -> usize {
     let requested = slide.layout.layout_number();
     template
         .map(|t| t.resolve_layout_number(requested))
         .unwrap_or(requested)
 }
 
-pub(crate) fn load_template(settings: Option<&PresentationSettings>) -> Result<Option<PptxTemplate>> {
+pub(crate) fn load_template(
+    settings: Option<&PresentationSettings>,
+) -> Result<Option<PptxTemplate>> {
     if let Some(path) = settings.and_then(|s| s.template_path.as_deref()) {
         Ok(Some(PptxTemplate::load(path)?))
     } else {
@@ -386,7 +410,10 @@ pub(crate) fn prepare_settings(
 ///
 /// Returns one title per slide, falling back to "Slide N" placeholders when no
 /// custom slide content is available or a slide has an empty title.
-pub(crate) fn collect_slide_titles(custom_slides: Option<&[SlideContent]>, slide_count: usize) -> Vec<String> {
+pub(crate) fn collect_slide_titles(
+    custom_slides: Option<&[SlideContent]>,
+    slide_count: usize,
+) -> Vec<String> {
     match custom_slides {
         Some(slides) => slides
             .iter()
@@ -406,7 +433,10 @@ pub(crate) fn collect_slide_titles(custom_slides: Option<&[SlideContent]>, slide
 }
 
 /// Collect slide titles for `docProps/app.xml` (lazy version).
-pub(crate) fn collect_slide_titles_lazy(slides: &dyn LazySlideSource, slide_count: usize) -> Vec<String> {
+pub(crate) fn collect_slide_titles_lazy(
+    slides: &dyn LazySlideSource,
+    slide_count: usize,
+) -> Vec<String> {
     let mut titles = Vec::with_capacity(slide_count);
     for i in 0..slide_count {
         let title = slides

@@ -261,7 +261,7 @@ shape.fill(red()).stroke(black(), 12700).text("Hello");
 
 ## Testing Architecture
 
-The project employs a layered testing strategy with 1313 tests:
+The project employs a layered testing strategy with 1319 source-declared tests:
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
@@ -296,6 +296,8 @@ The project employs a layered testing strategy with 1313 tests:
 - **Clippy** — `cargo clippy --all-features --all-targets -- -D warnings`
 - **Doc drift** — `cargo test --test docs_sync`
 - **Generated PPTX validation** — `validate_package_bytes()` on generated decks (plus `tests/proptest_generation_test.rs` for random `SlideContent` decks)
+- **Parser fuzzing** — `cargo +nightly fuzz run read_pptx -- -max_total_time=300`; the `fuzz/` crate seeds mutations from `fuzz/corpus/read_pptx/`
+- **Online video media** — `SlideContent::add_youtube()` writes external video/media relationships and a poster image; generation downloads no media and needs no network access
 
 ### Running Tests
 
@@ -388,6 +390,7 @@ ZIP file is saved
 ### 1. Builder Pattern
 - `SlideContent` uses builder methods (`.add_bullet()`, `.table()`, `.add_shape()`)
 - `TableBuilder`, `ChartBuilder`, `ImageBuilder` provide fluent APIs
+- `Presentation::add_table_pages()` paginates by row height without changing the public `Table` layout
 - `QuickPptx` in prelude for quick presentation creation
 
 ### 2. Factory Functions
@@ -650,7 +653,7 @@ src/cli/
 - [x] Relationship management
 - [x] Part factory implementation
 - [x] Chart data handling (18+ chart types)
-- [x] Media embedding (video, audio)
+- [x] Media embedding (video, audio, and linked YouTube videos)
 - [x] Theme support (default Office theme)
 - [x] Advanced theme customization — `PresentationTheme`, custom colors/fonts embedded in `theme1.xml` (v0.2.16)
 - [x] Master slide support
@@ -776,6 +779,6 @@ Effects are rendered in `<a:effectLst>` within `<p:spPr>`:
 - [x] Ink annotations wiring (ink part + relationship) (v0.2.20)
 - [x] Embedded fonts in output (font data parts + rId wiring) (v0.2.20)
 - [x] Benchmark suite — Criterion suites for eager/lazy/compression (v0.2.32)
-- [ ] Fuzzing tests for PPTX parsing
+- [x] Fuzz target for PPTX parsing — `fuzz/fuzz_targets/read_pptx.rs` covers package structure, slides, sections, and comments with `cargo-fuzz`
 - [x] Property-based testing — `tests/proptest_generation_test.rs`: random `SlideContent` decks must pass `validate_package_bytes` (v0.2.37)
 - [ ] Cross-platform testing (Windows, macOS, Linux)

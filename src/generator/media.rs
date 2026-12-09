@@ -286,6 +286,26 @@ impl Video {
         Some(Self::new(path, format, x, y, width, height))
     }
 
+    /// Create a linked YouTube video using the standard content-area placement.
+    /// Accepts `youtu.be`, YouTube watch, and YouTube embed URLs.
+    pub fn from_youtube(url: &str) -> Option<Self> {
+        let source = youtube_embed_url(url)?;
+        Some(Self::new(
+            &source,
+            VideoFormat::Mp4,
+            crate::generator::constants::CONTENT_X,
+            crate::generator::constants::CONTENT_Y_START,
+            crate::generator::constants::CONTENT_WIDTH,
+            crate::generator::constants::SLIDE_HEIGHT
+                .saturating_sub(crate::generator::constants::CONTENT_Y_START)
+                .saturating_sub(400_000),
+        ))
+    }
+
+    pub(crate) fn is_online(&self) -> bool {
+        youtube_embed_url(&self.source).as_deref() == Some(self.source.as_str())
+    }
+
     /// Set playback options
     pub fn with_options(mut self, options: VideoOptions) -> Self {
         self.options = options;
@@ -303,6 +323,39 @@ impl Video {
         self.alt_text = Some(alt.to_string());
         self
     }
+}
+
+fn youtube_embed_url(url: &str) -> Option<String> {
+    let url = url.trim().strip_prefix("https://")?;
+    let (host, path) = url.split_once('/')?;
+    let host = host
+        .strip_prefix("www.")
+        .unwrap_or(host)
+        .to_ascii_lowercase();
+    let path = path.split('#').next()?;
+    let id = match host.as_str() {
+        "youtu.be" => path.split(['/', '?']).next()?,
+        "youtube.com" | "youtube-nocookie.com" => {
+            if let Some(path) = path.strip_prefix("embed/") {
+                path.split(['/', '?']).next()?
+            } else if let Some(query) = path.strip_prefix("watch?") {
+                query
+                    .split('&')
+                    .find_map(|parameter| parameter.strip_prefix("v="))?
+            } else {
+                return None;
+            }
+        }
+        _ => return None,
+    };
+    if id.len() != 11
+        || !id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
+    {
+        return None;
+    }
+    Some(format!("https://www.youtube.com/embed/{id}"))
 }
 
 /// Audio element
@@ -372,7 +425,7 @@ impl Audio {
 pub struct MediaRelIds {
     /// `a:videoFile`/`a:audioFile r:link` relationship id
     pub link_rid: String,
-    /// `p14:media r:embed` relationship id
+    /// `p14:media r:embed` relationship id, or external `r:link` for online video
     pub embed_rid: String,
     /// `a:blip r:embed` poster-frame image relationship id
     pub poster_rid: String,
@@ -387,6 +440,7 @@ pub fn generate_video_xml(video: &Video, shape_id: usize, rids: &MediaRelIds) ->
         "Video",
         video.alt_text.as_deref().unwrap_or("Video"),
         true,
+        video.is_online(),
         rids,
         video.x,
         video.y,
@@ -401,6 +455,7 @@ pub fn generate_audio_xml(audio: &Audio, shape_id: usize, rids: &MediaRelIds) ->
         shape_id,
         "Audio",
         audio.alt_text.as_deref().unwrap_or("Audio"),
+        false,
         false,
         rids,
         audio.x,
@@ -417,6 +472,7 @@ fn generate_media_pic_xml(
     kind: &str,
     alt_text: &str,
     is_video: bool,
+    is_online: bool,
     rids: &MediaRelIds,
     x: u32,
     y: u32,
@@ -441,7 +497,7 @@ fn generate_media_pic_xml(
 <{file_tag} r:link="{link}"/>
 <p:extLst>
 <p:ext uri="{{DAA4B4D4-6D71-4841-9C94-3DE7FCFB9230}}">
-<p14:media xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" r:embed="{embed}"/>
+<p14:media xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" r:{media_attr}="{embed}"/>
 </p:ext>
 </p:extLst>
 </p:nvPr>
@@ -468,6 +524,7 @@ fn generate_media_pic_xml(
         file_tag = file_tag,
         link = rids.link_rid,
         embed = rids.embed_rid,
+        media_attr = if is_online { "link" } else { "embed" },
         poster = rids.poster_rid,
         x = x,
         y = y,
@@ -502,6 +559,27 @@ mod tests {
     fn test_audio_format_extension() {
         assert_eq!(AudioFormat::Mp3.extension(), "mp3");
         assert_eq!(AudioFormat::from_extension("mp3"), Some(AudioFormat::Mp3));
+    }
+
+    #[test]
+    fn youtube_urls_normalize_to_embed_urls() {
+        let video = Video::from_youtube("https://youtu.be/Dph6ynRVyUc?t=30").unwrap();
+        assert_eq!(video.source, "https://www.youtube.com/embed/Dph6ynRVyUc");
+        assert!(video.is_online());
+        assert_eq!(
+            Video::from_youtube("https://www.youtube.com/watch?feature=share&v=Dph6ynRVyUc")
+                .unwrap()
+                .source,
+            video.source
+        );
+        assert_eq!(
+            Video::from_youtube("https://www.youtube.com/embed/Dph6ynRVyUc?start=30")
+                .unwrap()
+                .source,
+            video.source
+        );
+        assert!(Video::from_youtube("http://youtu.be/Dph6ynRVyUc").is_none());
+        assert!(Video::from_youtube("https://example.com/Dph6ynRVyUc").is_none());
     }
 
     #[test]

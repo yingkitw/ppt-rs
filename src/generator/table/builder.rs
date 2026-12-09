@@ -2,6 +2,10 @@
 
 use super::row::TableRow;
 use crate::core::ElementPlacement;
+use crate::generator::constants::{CONTENT_X, CONTENT_Y_START, SLIDE_HEIGHT};
+
+const DEFAULT_ROW_HEIGHT: u32 = 400_000;
+const TABLE_BOTTOM_MARGIN: u32 = 400_000;
 
 /// Table definition with rows and positioning
 #[derive(Clone, Debug)]
@@ -74,6 +78,7 @@ pub struct TableBuilder {
     column_widths: Vec<u32>,
     rows: Vec<TableRow>,
     placement: ElementPlacement,
+    position_set: bool,
 }
 
 impl TableBuilder {
@@ -83,6 +88,7 @@ impl TableBuilder {
             column_widths,
             rows: Vec::new(),
             placement: ElementPlacement::new(),
+            position_set: false,
         }
     }
 
@@ -95,6 +101,7 @@ impl TableBuilder {
     /// Set table position
     pub fn position(mut self, x: u32, y: u32) -> Self {
         self.placement.set_position(x, y);
+        self.position_set = true;
         self
     }
 
@@ -113,6 +120,68 @@ impl TableBuilder {
             x: self.placement.x,
             y: self.placement.y,
         }
+    }
+
+    /// Build table pages sized to the available slide height, repeating the
+    /// first `header_rows` rows on every page after the first. When no explicit
+    /// position is set, pages start below the title area.
+    pub fn build_pages(self, header_rows: usize) -> Vec<Table> {
+        let position_set = self.position_set;
+        let mut table = self.build();
+        if table.rows.is_empty() {
+            return vec![table];
+        }
+
+        if !position_set {
+            table.x = CONTENT_X;
+            table.y = CONTENT_Y_START;
+        }
+
+        let repeated_header_rows = header_rows.min(table.rows.len());
+        let max_height = SLIDE_HEIGHT
+            .saturating_sub(table.y)
+            .saturating_sub(TABLE_BOTTOM_MARGIN);
+        let mut pages = Vec::new();
+        let mut next_row = 0;
+
+        while next_row < table.rows.len() {
+            let first_page = pages.is_empty();
+            let mut rows = Vec::new();
+            let mut height = 0u32;
+            let mut data_rows = 0usize;
+
+            if !first_page {
+                for row in &table.rows[..repeated_header_rows] {
+                    height = height.saturating_add(row.height.unwrap_or(DEFAULT_ROW_HEIGHT));
+                    rows.push(row.clone());
+                }
+            }
+
+            while next_row < table.rows.len() {
+                let row = &table.rows[next_row];
+                let is_first_page_header = first_page && next_row < repeated_header_rows;
+                let row_height = row.height.unwrap_or(DEFAULT_ROW_HEIGHT);
+                if height.saturating_add(row_height) > max_height && data_rows > 0 {
+                    break;
+                }
+
+                rows.push(row.clone());
+                height = height.saturating_add(row_height);
+                next_row += 1;
+                if !is_first_page_header {
+                    data_rows += 1;
+                }
+            }
+
+            pages.push(Table::new(
+                rows,
+                table.column_widths.clone(),
+                table.x,
+                table.y,
+            ));
+        }
+
+        pages
     }
 }
 
@@ -161,5 +230,37 @@ mod tests {
         assert_eq!(table.row_count(), 2);
         assert_eq!(table.x, 500000);
         assert_eq!(table.y, 1000000);
+    }
+
+    #[test]
+    fn build_pages_repeats_headers_and_preserves_rows() {
+        let mut builder =
+            TableBuilder::new(vec![1_000_000, 1_000_000]).add_simple_row(vec!["Item", "Value"]);
+        for index in 0..100 {
+            builder = builder.add_row(TableRow::new(vec![
+                TableCell::new(&format!("Row {index}")),
+                TableCell::new(&format!("Value {index}")),
+            ]));
+        }
+
+        let pages = builder.build_pages(1);
+        assert_eq!(pages.len(), 10);
+        assert!(pages.iter().all(|page| page.y == CONTENT_Y_START));
+        assert!(pages
+            .iter()
+            .all(|page| page.rows[0].cells[0].text == "Item"));
+        assert_eq!(
+            pages.iter().map(|page| page.row_count() - 1).sum::<usize>(),
+            100
+        );
+    }
+
+    #[test]
+    fn build_pages_preserves_explicit_origin_position() {
+        let pages = TableBuilder::new(vec![1_000_000])
+            .add_simple_row(vec!["Header"])
+            .position(0, 0)
+            .build_pages(1);
+        assert_eq!((pages[0].x, pages[0].y), (0, 0));
     }
 }

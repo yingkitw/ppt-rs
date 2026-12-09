@@ -36,7 +36,7 @@ scraper = { version = "0.27", optional = true }
 pdfrs = { version = "0.1", default-features = false, optional = true }
 
 # Web-to-Markdown bridge (optional)
-web2md = { version = "0.1", default-features = false, optional = true }
+web2md = { version = "0.1", default-features = false, features = ["rustls"], optional = true }
 
 # MCP dependencies (optional)
 serde = { version = "1", features = ["derive"], optional = true }

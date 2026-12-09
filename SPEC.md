@@ -243,6 +243,13 @@ TableBuilder::new(vec![col_widths])
     .build()
 ```
 
+For multi-page tables, `Presentation::add_table_pages(title, table_builder, header_rows)`
+creates slides sized to the remaining slide height and repeats the requested leading
+rows on continuation slides. The default table position starts below the slide title;
+an explicit builder position is preserved.
+Pagination uses `TableRow::height` when set and otherwise assumes 400,000 EMU per row;
+it does not estimate wrapped-text height, so set row heights for unusually long cells.
+
 #### Chart
 
 ```rust
@@ -789,6 +796,12 @@ let slide = SlideContent::new("Demo").add_video(video).add_audio(audio);
 // Packages ppt/media/media1.mp4, ppt/media/media2.mp3 + content-type Defaults
 ```
 
+YouTube videos use external relationships and are not downloaded or embedded.
+`SlideContent::add_youtube(url)` accepts HTTPS `youtu.be`, `youtube.com/watch`,
+and `youtube.com/embed` URLs, normalizes the video ID to an embed URL, and
+returns an error for unsupported hosts or malformed IDs. Online playback
+requires a recent Microsoft 365 PowerPoint version and an Internet connection.
+
 Sources are file paths (read at generation time; unreadable or unsupported
 extensions are errors). Default `remove_unused_media` compression keeps media
 referenced from slide rels.
@@ -896,7 +909,7 @@ Run: `cargo run --features http --bin ppt_http [--host HOST] [--port PORT]` (def
 | File size overhead | ~10-15 KB base |
 | Generation speed | ~1000 slides/sec |
 | Memory usage | ~2 MB + content |
-| Test coverage | 1313 tests |
+| Test coverage | 1319 source-declared tests |
 
 ## Error Handling
 
@@ -961,4 +974,3 @@ match create_pptx("title", 5) {
 | 0.1.2 | Animations, transitions, SmartArt |
 | 0.1.1 | Extended parts support |
 | 0.1.0 | Initial release |
-

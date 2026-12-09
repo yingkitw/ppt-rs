@@ -1,0 +1,8 @@
+target/
+artifacts/
+coverage/
+corpus/*
+!corpus/read_pptx/
+corpus/read_pptx/*
+!corpus/read_pptx/sample_to_read.pptx
+!corpus/read_pptx/readme-slides.pptx

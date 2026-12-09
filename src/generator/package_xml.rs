@@ -2,8 +2,8 @@
 
 use crate::core::{append_usize, escape_xml};
 use crate::generator::charts::chart_embedding_filename;
-use crate::generator::layout_parts::STANDARD_LAYOUT_COUNT;
 use crate::generator::layout_parts::append_layout_content_type_overrides;
+use crate::generator::layout_parts::STANDARD_LAYOUT_COUNT;
 use crate::generator::slide_content::embedded_fonts::EmbeddedFontList;
 use crate::generator::slide_content::presentation_settings::PresentationSettings;
 use crate::generator::theme_xml::layout_rel_target;
@@ -577,6 +577,8 @@ pub fn append_section_lst_ext(
 /// Relationship type URIs for embedded media.
 pub const MEDIA_REL_TYPE: &str =
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships/media";
+pub const ONLINE_MEDIA_REL_TYPE: &str =
+    "http://schemas.microsoft.com/office/2007/relationships/media";
 pub const VIDEO_REL_TYPE: &str =
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships/video";
 pub const AUDIO_REL_TYPE: &str =
@@ -590,6 +592,16 @@ pub fn media_relationship_xml(rid: &str, rel_type: &str, media_num: usize, ext: 
         rel_type,
         media_num,
         escape_xml(ext)
+    )
+}
+
+/// Build a slide-level relationship to externally hosted video media.
+pub fn external_media_relationship_xml(rid: &str, rel_type: &str, target: &str) -> String {
+    format!(
+        "<Relationship Id=\"{}\" Type=\"{}\" Target=\"{}\" TargetMode=\"External\"/>",
+        rid,
+        rel_type,
+        escape_xml(target)
     )
 }
 

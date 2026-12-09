@@ -101,6 +101,7 @@ Repository: [github.com/yingkitw/ppt-rs](https://github.com/yingkitw/ppt-rs). Op
 - 🧩 **Templates & layouts** - Clone masters/theme/layouts from an existing deck (`--template`) and pick from 7 slide layouts per slide (v0.2.19)
 - 🛡️ **PowerPoint compat gate** - Structured `validate_package_bytes()` report + debug assert on every generated deck so files open without repair (v0.2.19)
 - 📊 **Editable charts** - Charts embed an Excel workbook (`ppt/embeddings/*.xlsx`) so they're editable in PowerPoint (v0.2.19)
+- 📋 **Long-table pagination** - `Presentation::add_table_pages()` splits long tables across slides and repeats configured header rows
 - 🔄 **Round-trip capable** - Export to Markdown, HTML, images (PNG/JPEG), compress PPTX files — PDF and image export need no LibreOffice
 - ✅ **Actually works** - Generates valid PPTX files that open in all major presentation software
 - ✅ **Complete implementation** - Full ECMA-376 Office Open XML compliance
@@ -322,7 +323,7 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
 - **Charts** - Bar, line, pie charts with multiple series
 - **Images** - Embed from files, bytes, base64, URL, auto-detect format, 8 visual effects
 - **Themes** - Embedded `theme1.xml` with 7 presets and custom color/font schemes (v0.2.16)
-- **Media** - Video (mp4, webm) and audio (mp3, wav) embedding
+- **Media** - Video (mp4, webm) and audio (mp3, wav) embedding, plus linked YouTube videos via `SlideContent::add_youtube()`
 - **Layouts** - 7 slide layouts (Title, Title+Content, Two Column, Section Header, Blank, Title Only, Big Content) with per-slide `with_layout()` (v0.2.19) — title and body shapes emit `<p:ph type="…"/>` so PowerPoint recognizes them as layout placeholders (python-pptx parity)
 - **Templates** - `--template deck.pptx` CLI flag + `PptxTemplate`/`create_pptx_with_template` API to clone masters/theme/layouts from an existing file (v0.2.19)
 - **Charts (editable)** - Charts embed an Excel workbook so they're editable in PowerPoint, not cache-only XML (v0.2.19); tune with `ChartBuilder::legend(LegendConfig)`, `value_axis(AxisConfig)` / `category_axis(AxisConfig)` (min/max/log_scale/number_format/tick_label_rotation/font), and `data_labels(DataLabelsConfig)` (python-pptx + pptxgenjs parity)
@@ -668,6 +669,23 @@ let styled_table = TableBuilder::new(vec![2000000, 2000000, 2000000])
 
 let slides = vec![SlideContent::new("Data").table(styled_table)];
 let pptx = create_pptx_with_content("Tables", slides)?;
+```
+
+For long data sets, `Presentation::add_table_pages(title, table_builder, header_rows)`
+creates continuation slides and repeats the first `header_rows` rows. With no explicit
+table position, pages start below the title area:
+
+```rust
+use ppt_rs::{Presentation, TableBuilder};
+
+let mut table = TableBuilder::new(vec![2_000_000, 2_000_000])
+    .add_simple_row(vec!["Item", "Value"]);
+for _ in 0..100 {
+    table = table.add_simple_row(vec!["Example", "42"]);
+}
+let presentation = Presentation::with_title("Inventory")
+    .add_table_pages("Items", table, 1);
+let pptx = presentation.build()?;
 ```
 
 ### Charts
