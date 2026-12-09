@@ -3,7 +3,9 @@
 use std::io::Write;
 use std::path::Path;
 
-use ppt_rs::{BatchJob, BatchOptions, InputFormat, convert_file, run_batch};
+use ppt_rs::{BatchJob, BatchOptions, run_batch};
+#[cfg(feature = "cli")]
+use ppt_rs::{InputFormat, convert_file};
 
 fn write_file(dir: &Path, name: &str, body: &str) -> std::path::PathBuf {
     let path = dir.join(name);

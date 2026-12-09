@@ -13,7 +13,7 @@
 #![cfg(feature = "python")]
 
 use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyList};
+use pyo3::types::{PyDict, PyList, PyString, PyTuple};
 
 /// Initialize the embedded interpreter once per test process.
 ///
@@ -60,16 +60,55 @@ fn html_to_pptx_produces_a_valid_package() {
 fn create_presentation_accepts_dict_slides() {
     interpreter();
     Python::with_gil(|py| {
-        let slides = PyList::new_bound(
-            py,
-            [
-                ("Intro", vec!["pure Rust", "valid pptx"]),
-                ("Outro", vec!["done"]),
-            ],
-        );
+        let intro = PyDict::new_bound(py);
+        intro.set_item("title", "Intro").unwrap();
+        intro.set_item("bullets", vec!["pure Rust", "valid pptx"]).unwrap();
+        let outro = PyDict::new_bound(py);
+        outro.set_item("title", "Outro").unwrap();
+        outro.set_item("bullets", vec!["done"]).unwrap();
+        let slides = PyList::empty_bound(py);
+        slides.append(&intro).unwrap();
+        slides.append(&outro).unwrap();
+
         let bytes = ppt_rs::python::create_presentation("API", &slides).expect("slides convert");
         assert_eq!(&bytes[..2], b"PK");
         assert!(ppt_rs::validate_package_bytes(&bytes).is_valid());
+    });
+}
+
+#[test]
+fn create_presentation_accepts_list_and_tuple_slides() {
+    interpreter();
+    Python::with_gil(|py| {
+        // ["Title", ["bullet"]] — the documented sequence form.
+        let as_list = PyList::empty_bound(py);
+        as_list.append("Intro").unwrap();
+        as_list
+            .append(PyList::new_bound(py, ["pure Rust", "valid pptx"]))
+            .unwrap();
+
+        // ("Title", ["bullet"]) — a tuple is accepted too. Tuples are
+        // immutable, so build it directly instead of appending.
+        let as_tuple = PyTuple::new_bound(
+            py,
+            [
+                PyString::new_bound(py, "Outro").into_any(),
+                PyList::new_bound(py, ["done"]).into_any(),
+            ],
+        );
+
+        let slides = PyList::empty_bound(py);
+        slides.append(&as_list).unwrap();
+        slides.append(&as_tuple).unwrap();
+
+        let bytes = ppt_rs::python::create_presentation("API", &slides).expect("slides convert");
+        assert_eq!(&bytes[..2], b"PK");
+        assert!(ppt_rs::validate_package_bytes(&bytes).is_valid());
+
+        let texts = ppt_rs::python::extract_text(&bytes).expect("text extracted");
+        assert_eq!(texts.len(), 2);
+        assert!(texts[0].iter().any(|t| t.contains("Intro")));
+        assert!(texts[1].iter().any(|t| t.contains("Outro")));
     });
 }
 
@@ -120,7 +159,7 @@ fn validate_pptx_returns_a_structured_report() {
 #[test]
 fn extract_text_returns_one_entry_per_slide() {
     interpreter();
-    Python::with_gil(|py| {
+    Python::with_gil(|_py| {
         let bytes = ppt_rs::python::markdown_to_pptx("# One\n- a\n\n# Two\n- b", None).unwrap();
         let texts = ppt_rs::python::extract_text(&bytes).expect("text extracted");
         assert_eq!(texts.len(), 2);

@@ -315,7 +315,8 @@ cargo test --test docs_sync
 > `cargo test --all-features` includes the `python` feature. The crate builds
 > PyO3 **without** `extension-module` (maturin adds that flag for wheel
 > builds), so the test binaries link against libpython — install the Python
-> development headers (`python3-dev` on Linux) in CI. See MEMORY.md.
+> development headers (`python3-dev` on Linux) before running the full
+> feature set. See MEMORY.md.
 
 ## Performance Characteristics
 

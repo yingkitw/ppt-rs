@@ -23,6 +23,7 @@ __all__ = [
     "html_to_pptx",
     "markdown_to_file",
     "markdown_to_pptx",
+    "slides_to_file",
     "validate_pptx",
     "version",
 ]
@@ -44,10 +45,14 @@ def html_to_file(html: str, path: str | Path, title: str | None = None) -> Path:
 
 def slides_to_file(
     title: str,
-    slides: list[dict[str, Any] | list[Any]],
+    slides: list[dict[str, Any] | list[Any] | tuple[Any, ...]],
     path: str | Path,
 ) -> Path:
-    """Build a deck from slide dicts (`title` + optional `bullets`) and write `.pptx`."""
+    """Build a deck from slide dicts (`title` + optional `bullets`) and write `.pptx`.
+
+    Each slide is either a dict with a `title` key and an optional `bullets`
+    list, or a `[title, bullets]` list / tuple.
+    """
     out = Path(path)
     out.write_bytes(create_presentation(title, slides))
     return out

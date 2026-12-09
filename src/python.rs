@@ -1,5 +1,8 @@
 //! Python bindings (PyPI / `pip install ppt-rs`) via PyO3.
-#![allow(unsafe_op_in_unsafe_fn)]
+// `#[pyfunction]` + `PyResult` return triggers clippy's `useless_conversion`
+// on the macro-generated wrapper (identity conversion); no user-code `.into()`
+// exists here.
+#![allow(unsafe_op_in_unsafe_fn, clippy::useless_conversion)]
 
 use crate::core::{
     PackageValidationIssue, PackageValidationReport, ValidationCategory, ValidationSeverity,
@@ -11,7 +14,7 @@ use crate::import::parse_html;
 use crate::oxml::extract_slide_texts_from_bytes;
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyList};
+use pyo3::types::{PyAny, PyDict, PyList, PyTuple};
 
 fn map_err(err: PptxError) -> PyErr {
     PyValueError::new_err(err.to_string())
@@ -70,6 +73,46 @@ fn issue_to_dict<'py>(
     Ok(d)
 }
 
+/// Extract the bullet strings from a Python sequence of strings.
+fn bullets_from_py(value: Option<Bound<'_, PyAny>>, index: usize) -> PyResult<Vec<String>> {
+    let Some(value) = value else {
+        return Ok(Vec::new());
+    };
+    let list = value.downcast::<PyList>().map_err(|_| {
+        PyTypeError::new_err(format!("slides[{index}].bullets must be a list of strings"))
+    })?;
+    let mut out = Vec::with_capacity(list.len());
+    for (j, item) in list.iter().enumerate() {
+        let text: String = item.extract().map_err(|_| {
+            PyTypeError::new_err(format!("slides[{index}].bullets[{j}] must be a string"))
+        })?;
+        out.push(text);
+    }
+    Ok(out)
+}
+
+/// Build a slide from a `[title, bullets?]` sequence — a Python `list` or a
+/// `tuple` (both are accepted so `("Title", ["a"])` works like `["Title", ["a"]]`).
+fn slide_from_sequence(seq: &Bound<'_, PyAny>, index: usize) -> PyResult<SlideContent> {
+    let len = seq.len()?;
+    if len < 1 {
+        return Err(PyValueError::new_err(format!(
+            "slides[{index}]: expected [title, bullets?] with at least a title"
+        )));
+    }
+    let title: String = seq.get_item(0)?.extract()?;
+    let bullets = if len >= 2 {
+        bullets_from_py(Some(seq.get_item(1)?), index)?
+    } else {
+        Vec::new()
+    };
+    let mut content = SlideContent::new(&title);
+    for text in &bullets {
+        content = content.add_bullet(text);
+    }
+    Ok(content)
+}
+
 fn slides_from_py(slides: &Bound<'_, PyList>) -> PyResult<Vec<SlideContent>> {
     let mut out = Vec::with_capacity(slides.len());
     for (i, item) in slides.iter().enumerate() {
@@ -80,43 +123,17 @@ fn slides_from_py(slides: &Bound<'_, PyList>) -> PyResult<Vec<SlideContent>> {
                 .ok_or_else(|| {
                     PyValueError::new_err(format!("slides[{i}]: missing or invalid 'title'"))
                 })?;
+            let bullets = bullets_from_py(dict.get_item("bullets")?, i)?;
             let mut content = SlideContent::new(&title);
-            if let Some(bullets) = dict.get_item("bullets")? {
-                let list = bullets.downcast::<PyList>().map_err(|_| {
-                    PyTypeError::new_err(format!("slides[{i}].bullets must be a list of strings"))
-                })?;
-                for (j, b) in list.iter().enumerate() {
-                    let text: String = b.extract().map_err(|_| {
-                        PyTypeError::new_err(format!(
-                            "slides[{i}].bullets[{j}] must be a string"
-                        ))
-                    })?;
-                    content = content.add_bullet(&text);
-                }
+            for text in &bullets {
+                content = content.add_bullet(text);
             }
             content
-        } else if let Ok(pair) = item.downcast::<PyList>() {
-            if pair.len() < 1 {
-                return Err(PyValueError::new_err(format!(
-                    "slides[{i}]: expected [title, bullets?] with at least a title"
-                )));
-            }
-            let title: String = pair.get_item(0)?.extract()?;
-            let mut content = SlideContent::new(&title);
-            if pair.len() >= 2 {
-                let bullet_item = pair.get_item(1)?;
-                let bullets = bullet_item.downcast::<PyList>().map_err(|_| {
-                    PyTypeError::new_err(format!("slides[{i}][1] must be a list of strings"))
-                })?;
-                for b in bullets.iter() {
-                    let text: String = b.extract()?;
-                    content = content.add_bullet(&text);
-                }
-            }
-            content
+        } else if item.downcast::<PyList>().is_ok() || item.downcast::<PyTuple>().is_ok() {
+            slide_from_sequence(&item, i)?
         } else {
             return Err(PyTypeError::new_err(format!(
-                "slides[{i}]: expected dict with title/bullets or [title, bullets] list"
+                "slides[{i}]: expected dict with title/bullets, or a [title, bullets] list/tuple"
             )));
         };
         out.push(slide);

@@ -1,6 +1,6 @@
 # TODO - ppt-rs
 
-**Tests**: 802 inline / 525 integration = 1327 total | **Warnings**: none in the lib; strict `cargo clippy --all-features --all-targets -- -D warnings` is the enforced gate | **Clippy**: strict `-D warnings` gate run locally before release; no CI workflow is committed | **Version**: 0.2.38
+**Tests**: 802 inline / 526 integration = 1328 total | **Warnings**: none in the lib; strict `cargo clippy --all-features --all-targets -- -D warnings` is the gate | **Clippy**: strict `-D warnings` gate run locally before release; no CI workflow is committed | **Version**: 0.2.39
 
 ## Active
 

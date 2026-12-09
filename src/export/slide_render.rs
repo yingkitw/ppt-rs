@@ -136,16 +136,15 @@ fn approx_text_width(text: &str, font_size: f32, monospace: bool) -> f32 {
     char_count * font_size * factor
 }
 
-fn draw_plain_text_line(
-    cs: &mut Vec<u8>,
-    text: &str,
-    x: f32,
-    y: f32,
+#[derive(Clone, Copy)]
+struct TextStyle {
     font_size: f32,
     bold: bool,
     italic: bool,
     color: Rgb,
-) {
+}
+
+fn draw_plain_text_line(cs: &mut Vec<u8>, text: &str, x: f32, y: f32, style: TextStyle) {
     if text.is_empty() {
         return;
     }
@@ -155,26 +154,17 @@ fn draw_plain_text_line(
             text,
             x,
             y,
-            font_name: font_name(bold, italic),
-            font_size,
-            color,
+            font_name: font_name(style.bold, style.italic),
+            font_size: style.font_size,
+            color: style.color,
         },
     );
 }
 
-fn draw_markdown_line(
-    cs: &mut Vec<u8>,
-    text: &str,
-    mut x: f32,
-    y: f32,
-    font_size: f32,
-    base_bold: bool,
-    base_italic: bool,
-    color: Rgb,
-) {
+fn draw_markdown_line(cs: &mut Vec<u8>, text: &str, mut x: f32, y: f32, style: TextStyle) {
     for segment in parse_inline_formatting(text) {
-        let bold = base_bold || segment.bold;
-        let italic = base_italic || segment.italic;
+        let bold = style.bold || segment.bold;
+        let italic = style.italic || segment.italic;
         let font = if segment.code {
             FONT_COURIER
         } else {
@@ -188,14 +178,14 @@ fn draw_markdown_line(
                 y,
                 font_name: font,
                 font_size: if segment.code {
-                    font_size * 0.95
+                    style.font_size * 0.95
                 } else {
-                    font_size
+                    style.font_size
                 },
-                color,
+                color: style.color,
             },
         );
-        x += approx_text_width(&segment.text, font_size, segment.code);
+        x += approx_text_width(&segment.text, style.font_size, segment.code);
     }
 }
 
@@ -445,10 +435,12 @@ fn render_slide(
                 line,
                 margin + 8.0,
                 y,
-                code_size,
-                false,
-                false,
-                Rgb { r: 0.1, g: 0.1, b: 0.1 },
+                TextStyle {
+                    font_size: code_size,
+                    bold: false,
+                    italic: false,
+                    color: Rgb { r: 0.1, g: 0.1, b: 0.1 },
+                },
             );
             y -= code_line_h;
         }
@@ -485,10 +477,12 @@ fn render_slide(
                     &prefix,
                     bx,
                     y,
-                    b_size,
-                    b_bold,
-                    b_italic,
-                    bullet_color,
+                    TextStyle {
+                        font_size: b_size,
+                        bold: b_bold,
+                        italic: b_italic,
+                        color: bullet_color,
+                    },
                 );
             }
 
@@ -498,10 +492,12 @@ fn render_slide(
                 &bp.text,
                 text_x,
                 y,
-                b_size,
-                b_bold,
-                b_italic,
-                bullet_color,
+                TextStyle {
+                    font_size: b_size,
+                    bold: b_bold,
+                    italic: b_italic,
+                    color: bullet_color,
+                },
             );
 
             y -= line_height;
@@ -529,10 +525,12 @@ fn render_slide(
                     line,
                     tx,
                     y,
-                    content_size,
-                    content_bold,
-                    content_italic,
-                    body_color,
+                    TextStyle {
+                        font_size: content_size,
+                        bold: content_bold,
+                        italic: content_italic,
+                        color: body_color,
+                    },
                 );
             } else {
                 draw_markdown_line(
@@ -540,10 +538,12 @@ fn render_slide(
                     line,
                     margin,
                     y,
-                    content_size,
-                    content_bold,
-                    content_italic,
-                    body_color,
+                    TextStyle {
+                        font_size: content_size,
+                        bold: content_bold,
+                        italic: content_italic,
+                        color: body_color,
+                    },
                 );
             }
             y -= line_height;
@@ -579,10 +579,12 @@ fn render_slide(
             label,
             margin + 12.0,
             y - img_h / 2.0 - content_size * 0.35,
-            content_size * 0.9,
-            false,
-            false,
-            Rgb { r: 0.35, g: 0.35, b: 0.35 },
+            TextStyle {
+                font_size: content_size * 0.9,
+                bold: false,
+                italic: false,
+                color: Rgb { r: 0.35, g: 0.35, b: 0.35 },
+            },
         );
         y -= img_h + line_height * 0.5;
     }
@@ -600,10 +602,12 @@ fn render_slide(
                 text,
                 margin + 8.0,
                 y - sh + 24.0,
-                content_size * 0.85,
-                false,
-                false,
-                body_color,
+                TextStyle {
+                    font_size: content_size * 0.85,
+                    bold: false,
+                    italic: false,
+                    color: body_color,
+                },
             );
             y -= sh + line_height * 0.3;
         }

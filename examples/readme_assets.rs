@@ -14,8 +14,7 @@ fn main() -> Result<(), PptxError> {
     let pptx_path = root.join("samples/readme-slides.pptx");
     let png_dir = root.join("docs/assets/readme-slides-render");
 
-    let md = std::fs::read_to_string(&md_path)
-        .map_err(|e| PptxError::Io(e))?;
+    let md = std::fs::read_to_string(&md_path).map_err(PptxError::Io)?;
     let slides = ppt_rs::cli::markdown::parse_markdown_file(&md, &md_path)
         .map_err(PptxError::Generic)?;
 
