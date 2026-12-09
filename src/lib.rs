@@ -91,7 +91,8 @@ pub use elements::{Color, Position, RgbColor, SchemeColor, Size, Transform};
 pub use exc::{PptxError, Result, messages};
 pub use generator::{
     ArrowSize, ArrowType, Audio, AudioFormat, AudioOptions, AutoFit, BulletPoint, BulletStyle,
-    CellMergeState, Chart, ChartBuilder, ChartSeries, ChartType, Comment, CommentAuthor,
+    CellMargins, CellMergeState, Chart, ChartBuilder, ChartSeries, ChartType, Comment,
+    CommentAuthor,
     CommentAuthorList, ConnectionSite, Connector, ConnectorLine, ConnectorType, DigitalSignature,
     EmbeddedFont, EmbeddedFontList, FontCharset, FontStyle, FormattedText, GradientDirection,
     GradientFill, GradientStop, GradientType, HandoutLayout, HashAlgorithm, Hyperlink,
@@ -101,7 +102,8 @@ pub use generator::{
     PrintSettings, PrintWhat, RtlLanguage, RtlTextProps, STANDARD_LAYOUT_COUNT, SectionManager,
     Shape, ShapeFill, ShapeLine, ShapeType, ShowType, SignatureCommitment, SignerInfo,
     SlideComments, SlideContent, SlideLayout, SlideRange, SlideSection, SlideShowSettings, Table,
-    TableBuilder, TableCell, TableMergeMap, TableRow, TextDirection, TextFormat, ThemeColorScheme,
+    TableBuilder, TableCell, TableMergeMap, TableRow, TableStyleFlags, TextDirection, TextFormat,
+    ThemeColorScheme,
     ThemeFonts, Video, VideoFormat, VideoOptions, create_pptx, create_pptx_lazy_to_writer,
     create_pptx_to_writer, create_pptx_with_content, create_pptx_with_content_to_writer,
     create_pptx_with_settings, create_pptx_with_template,

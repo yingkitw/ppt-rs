@@ -16,8 +16,8 @@ readme = "README.md"
 all-features = true
 
 [dependencies]
-zip = "0.6"
-xml-rs = "0.8"
+zip = "9"
+xml-rs = "1"
 uuid = { version = "1.24", features = ["v4"] }
 thiserror = "2.0"
 
@@ -33,7 +33,7 @@ reqwest = { version = "0.11", default-features = false, features = ["blocking", 
 scraper = { version = "0.27", optional = true }
 
 # PDF export without LibreOffice (optional)
-pdfrs = { version = "0.1", default-features = false, optional = true }
+pdfrs = { version = "0.2", default-features = false, optional = true }
 
 # Web-to-Markdown bridge (optional)
 web2md = { version = "0.1", default-features = false, features = ["rustls"], optional = true }
@@ -50,7 +50,7 @@ base64 = { version = "0.22", optional = true }
 pyo3 = { version = "0.22", features = ["abi3-py39"], optional = true }
 
 [features]
-default = ["pdf-native"]
+default = ["cli"]
 cli = ["clap", "pulldown-cmark", "syntect", "pdf-native"]
 markdown = ["pulldown-cmark"]
 python = ["dep:pyo3", "pulldown-cmark"]

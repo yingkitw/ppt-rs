@@ -87,7 +87,7 @@ pub use slide_content::{
 };
 pub use slide_content::{SlideContent, SlideLayout};
 pub use table::{
-    CellAlign, CellVAlign, Table, TableBuilder, TableCell, TableRow,
+    CellAlign, CellMargins, CellVAlign, Table, TableBuilder, TableCell, TableRow, TableStyleFlags,
     generate_table_xml as generate_table_xml_new,
 };
 pub use template::PptxTemplate;

@@ -5,14 +5,15 @@ use super::super::package_xml::table_styles_rel_id;
 use super::super::slide_content::SlideContent;
 use super::super::template::PptxTemplate;
 use super::LazySlideSource;
+use crate::generator::images::Image;
 use crate::core::append_usize;
 use crate::exc::{PptxError, Result};
 use crate::generator::slide_content::presentation_settings::PresentationSettings;
 use crate::generator::slide_content::print_settings::PrintWhat;
-use zip::write::FileOptions;
+use zip::write::SimpleFileOptions;
 
-pub(crate) fn zip_options() -> FileOptions {
-    FileOptions::default()
+pub(crate) fn zip_options() -> SimpleFileOptions {
+    SimpleFileOptions::default()
 }
 
 /// First relationship id after layout (rId1) and optional notes slide.
@@ -24,13 +25,22 @@ pub(crate) fn build_media_registry(slides: &[SlideContent]) -> MediaRegistry {
     let mut registry = MediaRegistry::default();
     for slide in slides {
         for image in &slide.images {
-            if let Some(bytes) = image.get_bytes() {
-                registry.image_number(&bytes, &image.extension());
-            }
+            register_slide_image(&mut registry, image);
         }
         register_slide_media(&mut registry, slide);
     }
     registry
+}
+
+/// Register an image's own bytes plus, for SVG images with a raster fallback,
+/// the fallback PNG so both parts are written and both rel targets resolve.
+fn register_slide_image(registry: &mut MediaRegistry, image: &Image) {
+    if let Some(bytes) = image.get_bytes() {
+        registry.image_number(&bytes, &image.extension());
+    }
+    if let Some(png) = image.svg_fallback_bytes() {
+        registry.image_number(&png, "png");
+    }
 }
 
 /// Register video/audio bytes and their poster/placeholder frames so the
@@ -60,9 +70,7 @@ pub(crate) fn build_media_registry_lazy(slides: &dyn LazySlideSource) -> MediaRe
     for i in 0..slides.slide_count() {
         if let Some(slide) = slides.generate_slide(i) {
             for image in &slide.images {
-                if let Some(bytes) = image.get_bytes() {
-                    registry.image_number(&bytes, &image.extension());
-                }
+                register_slide_image(&mut registry, image);
             }
             register_slide_media(&mut registry, &slide);
         }
@@ -78,6 +86,15 @@ pub(crate) fn slide_image_rel_targets(
     for image in &slide.images {
         if let Some(bytes) = image.get_bytes() {
             if let Some(num) = registry.lookup_number(&bytes, &image.extension()) {
+                // SVG with a raster fallback: the PNG blip rel comes first, the
+                // svgBlip rel second, so the pic's svg rid is always blip rid + 1.
+                if let Some(png) = image.svg_fallback_bytes() {
+                    if let Some(png_num) = registry.lookup_number(&png, "png") {
+                        images.push((png_num, "png".to_string()));
+                        images.push((num, image.extension()));
+                        continue;
+                    }
+                }
                 images.push((num, image.extension()));
             }
         }

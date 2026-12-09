@@ -91,6 +91,11 @@ pub struct Image {
     pub effects: Vec<ImageEffect>,
     /// Accessibility alt text (description)
     pub alt_text: Option<String>,
+    /// PNG fallback for SVG images: PowerPoint renders the raster blip and
+    /// reads the vector part through the blip's `asvg:svgBlip` extension.
+    /// `None` for non-SVG images (and for SVG added without a fallback, which
+    /// PowerPoint may not render).
+    pub svg_fallback: Option<ImageSource>,
 }
 
 impl Image {
@@ -107,6 +112,7 @@ impl Image {
             crop: None,
             effects: Vec::new(),
             alt_text: None,
+            svg_fallback: None,
         }
     }
 
@@ -138,6 +144,7 @@ impl Image {
             crop: None,
             effects: Vec::new(),
             alt_text: None,
+            svg_fallback: None,
         })
     }
 
@@ -204,7 +211,19 @@ impl Image {
             crop: None,
             effects: Vec::new(),
             alt_text: None,
+            svg_fallback: None,
         }
+    }
+
+    /// Attach a PNG fallback for an SVG image.
+    ///
+    /// PowerPoint renders SVG pictures through a two-part mechanism: the raster
+    /// fallback is the main `a:blip`, and the vector part is referenced from the
+    /// blip's `asvg:svgBlip` extension. Without a fallback, PowerPoint may
+    /// render nothing or flag the file for repair.
+    pub fn with_svg_fallback_bytes(mut self, png: Vec<u8>) -> Self {
+        self.svg_fallback = Some(ImageSource::Bytes(png));
+        self
     }
 
     /// Set accessibility alt text for the image.
@@ -215,35 +234,12 @@ impl Image {
 
     /// Get the image data as bytes (decodes base64 if needed)
     pub fn get_bytes(&self) -> Option<Vec<u8>> {
-        match &self.source {
-            Some(ImageSource::Base64(data)) => {
-                // Decode base64
-                base64_decode(data).ok()
-            }
-            Some(ImageSource::Bytes(data)) => Some(data.clone()),
-            Some(ImageSource::File(path)) => std::fs::read(path).ok(),
-            #[cfg(feature = "web2ppt")]
-            Some(ImageSource::Url(url)) => {
-                // Use blocking client to fetch image
-                // Set User-Agent to mimic browser to avoid some 403s
-                let client = reqwest::blocking::Client::builder()
-                    .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36")
-                    .build()
-                    .ok()?;
+        resolve_image_source(self.source.as_ref()?)
+    }
 
-                match client.get(url).send() {
-                    Ok(resp) => {
-                        if resp.status().is_success() {
-                            resp.bytes().ok().map(|b| b.to_vec())
-                        } else {
-                            None
-                        }
-                    }
-                    Err(_) => None,
-                }
-            }
-            None => None,
-        }
+    /// Get the PNG fallback bytes for an SVG image (decodes base64 if needed)
+    pub fn svg_fallback_bytes(&self) -> Option<Vec<u8>> {
+        resolve_image_source(self.svg_fallback.as_ref()?)
     }
 
     /// Set image position
@@ -398,6 +394,35 @@ fn base64_decode(input: &str) -> Result<Vec<u8>, std::io::Error> {
     Ok(output)
 }
 
+/// Resolve any image source (file, base64, bytes, or URL) to raw bytes
+fn resolve_image_source(source: &ImageSource) -> Option<Vec<u8>> {
+    match source {
+        ImageSource::Base64(data) => base64_decode(data).ok(),
+        ImageSource::Bytes(data) => Some(data.clone()),
+        ImageSource::File(path) => std::fs::read(path).ok(),
+        #[cfg(feature = "web2ppt")]
+        ImageSource::Url(url) => {
+            // Use blocking client to fetch image
+            // Set User-Agent to mimic browser to avoid some 403s
+            let client = reqwest::blocking::Client::builder()
+                .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36")
+                .build()
+                .ok()?;
+
+            match client.get(url).send() {
+                Ok(resp) => {
+                    if resp.status().is_success() {
+                        resp.bytes().ok().map(|b| b.to_vec())
+                    } else {
+                        None
+                    }
+                }
+                Err(_) => None,
+            }
+        }
+    }
+}
+
 /// Image builder for fluent API
 pub struct ImageBuilder {
     filename: String,
@@ -406,6 +431,7 @@ pub struct ImageBuilder {
     source: Option<ImageSource>,
     effects: Vec<ImageEffect>,
     crop: Option<Crop>,
+    svg_fallback: Option<ImageSource>,
 }
 
 impl ImageBuilder {
@@ -424,6 +450,7 @@ impl ImageBuilder {
             source: Some(ImageSource::File(filename.to_string())),
             effects: Vec::new(),
             crop: None,
+            svg_fallback: None,
         }
     }
 
@@ -450,6 +477,7 @@ impl ImageBuilder {
             source: Some(ImageSource::Base64(data.to_string())),
             effects: Vec::new(),
             crop: None,
+            svg_fallback: None,
         }
     }
 
@@ -476,10 +504,11 @@ impl ImageBuilder {
             source: Some(ImageSource::Bytes(data)),
             effects: Vec::new(),
             crop: None,
+            svg_fallback: None,
         }
     }
 
-    /// Create image from bytes with default size (2 inches square)
+    /// Create image builder from bytes with default size (2 inches square)
     ///
     /// # Example
     /// ```no_run
@@ -491,6 +520,39 @@ impl ImageBuilder {
     pub fn bytes(data: Vec<u8>, format: &str) -> Self {
         let defaults = ElementPlacement::image_defaults();
         Self::from_bytes(data, defaults.width, defaults.height, format)
+    }
+
+    /// Create an SVG image builder with a PNG fallback.
+    ///
+    /// PowerPoint renders SVG pictures through the raster fallback blip plus
+    /// the vector part referenced by the blip's `asvg:svgBlip` extension; both
+    /// parts are embedded and the SVG dimensions must be supplied explicitly
+    /// (EMU — 9525 EMU per pixel at 96 DPI).
+    ///
+    /// # Example
+    /// ```no_run
+    /// use ppt_rs::generator::ImageBuilder;
+    ///
+    /// let svg = std::fs::read("logo.svg").unwrap();
+    /// let png = std::fs::read("logo.png").unwrap();
+    /// let img = ImageBuilder::svg(svg, png, 1_904_000, 952_000).build();
+    /// ```
+    pub fn svg(svg_bytes: Vec<u8>, fallback_png: Vec<u8>, width: u32, height: u32) -> Self {
+        ImageBuilder {
+            filename: format!("image_{}.svg", uuid::Uuid::new_v4()),
+            placement: ElementPlacement::new().with_size(width, height),
+            format: "SVG".to_string(),
+            source: Some(ImageSource::Bytes(svg_bytes)),
+            effects: Vec::new(),
+            crop: None,
+            svg_fallback: Some(ImageSource::Bytes(fallback_png)),
+        }
+    }
+
+    /// Attach a PNG fallback to an SVG image builder (chainable)
+    pub fn with_svg_fallback_png(mut self, fallback_png: Vec<u8>) -> Self {
+        self.svg_fallback = Some(ImageSource::Bytes(fallback_png));
+        self
     }
 
     /// Auto-detect format from bytes and create image with default size
@@ -617,6 +679,7 @@ impl ImageBuilder {
             crop: self.crop,
             effects: self.effects,
             alt_text: None,
+            svg_fallback: self.svg_fallback,
         }
     }
 
@@ -633,6 +696,7 @@ impl ImageBuilder {
             crop: Some(Crop::new(left, top, right, bottom)),
             effects: Vec::new(),
             alt_text: None,
+            svg_fallback: self.svg_fallback,
         }
     }
 
@@ -649,6 +713,7 @@ impl ImageBuilder {
             crop: None,
             effects: vec![ImageEffect::Shadow],
             alt_text: None,
+            svg_fallback: self.svg_fallback,
         }
     }
 
@@ -665,6 +730,7 @@ impl ImageBuilder {
             crop: None,
             effects: vec![ImageEffect::Reflection],
             alt_text: None,
+            svg_fallback: self.svg_fallback,
         }
     }
 
@@ -681,6 +747,7 @@ impl ImageBuilder {
             crop: None,
             effects: vec![ImageEffect::Shadow, ImageEffect::Reflection],
             alt_text: None,
+            svg_fallback: self.svg_fallback,
         }
     }
 
@@ -697,6 +764,7 @@ impl ImageBuilder {
             crop: None,
             effects: vec![ImageEffect::Glow],
             alt_text: None,
+            svg_fallback: self.svg_fallback,
         }
     }
 
@@ -713,6 +781,7 @@ impl ImageBuilder {
             crop: None,
             effects: vec![ImageEffect::SoftEdges],
             alt_text: None,
+            svg_fallback: self.svg_fallback,
         }
     }
 
@@ -729,6 +798,7 @@ impl ImageBuilder {
             crop: None,
             effects: vec![ImageEffect::InnerShadow],
             alt_text: None,
+            svg_fallback: self.svg_fallback,
         }
     }
 
@@ -745,6 +815,7 @@ impl ImageBuilder {
             crop: None,
             effects: vec![ImageEffect::Blur],
             alt_text: None,
+            svg_fallback: self.svg_fallback,
         }
     }
 }
@@ -975,6 +1046,22 @@ mod tests {
         let (w, h, fmt) = read_image_dimensions(&png).unwrap();
         assert_eq!((w, h), (1, 1));
         assert_eq!(fmt, "PNG");
+    }
+
+    #[test]
+    fn svg_builder_sets_format_and_fallback() {
+        let img = ImageBuilder::svg(b"<svg/>".to_vec(), b"png-bytes".to_vec(), 952_500, 952_500)
+            .build();
+        assert_eq!(img.format, "SVG");
+        assert_eq!(img.svg_fallback_bytes().as_deref(), Some(b"png-bytes".as_slice()));
+        assert_eq!(img.get_bytes().as_deref(), Some(b"<svg/>".as_slice()));
+    }
+
+    #[test]
+    fn with_svg_fallback_bytes_attaches_raster() {
+        let img = Image::from_bytes(b"<svg/>".to_vec(), 100, 100, "SVG")
+            .with_svg_fallback_bytes(b"png".to_vec());
+        assert_eq!(img.svg_fallback_bytes().as_deref(), Some(b"png".as_slice()));
     }
 
     #[test]

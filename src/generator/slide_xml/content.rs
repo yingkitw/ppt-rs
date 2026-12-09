@@ -30,17 +30,18 @@ pub fn render_additional_content(
         xml.push_str(&generate_shape_xml(shape, shape_id));
     }
 
-    // Render images (actual picture elements, not placeholders)
+    // Render images (actual picture elements, not placeholders). SVG images
+    // with a raster fallback consume two relationship ids (blip + svgBlip).
     let image_start_id = 20 + content.shapes.len();
-    let image_rel_start = 2 + usize::from(content.notes.is_some());
+    let mut rel_cursor = 2 + usize::from(content.notes.is_some());
     for (i, image) in content.images.iter().enumerate() {
         xml.push('\n');
-        let rel_id = image_rel_start + i;
         xml.push_str(&crate::generator::images_xml::generate_image_xml(
             image,
             image_start_id + i,
-            rel_id,
+            rel_cursor,
         ));
+        rel_cursor += 1 + usize::from(image.svg_fallback.is_some());
     }
 
     // Render code blocks with syntax highlighting

@@ -37,14 +37,14 @@ use crate::generator::charts::{
 };
 use crate::generator::presentation_theme::office_theme_xml;
 use std::io::{Seek, Write};
-use zip::write::FileOptions;
+use zip::write::SimpleFileOptions;
 use zip::ZipWriter;
 
 /// Write `[Content_Types].xml` (eager slice or lazy counts + shared registry).
 #[allow(clippy::too_many_arguments)] // ponytail: one writer beats two copy-paste paths
 fn write_content_types<W: Write + Seek>(
     zip: &mut ZipWriter<W>,
-    options: &FileOptions,
+    options: &SimpleFileOptions,
     slide_count: usize,
     custom_slides: Option<&[SlideContent]>,
     notes_count: usize,
@@ -90,7 +90,7 @@ fn write_content_types<W: Write + Seek>(
 /// Write presentation relationships in PowerPoint order.
 fn write_presentation_relationships<W: Write + Seek>(
     zip: &mut ZipWriter<W>,
-    options: &FileOptions,
+    options: &SimpleFileOptions,
     slide_count: usize,
     has_notes: bool,
     has_handout: bool,
@@ -115,10 +115,15 @@ fn write_presentation_relationships<W: Write + Seek>(
 }
 
 /// Write presProps, viewProps, and tableStyles (always emitted).
+///
+/// `skip_table_styles` is set when a template supplies its own cloned
+/// `ppt/tableStyles.xml` — writing both would produce a duplicate entry,
+/// which zip 9 readers reject.
 fn write_standard_package_parts<W: Write + Seek>(
     zip: &mut ZipWriter<W>,
-    options: &FileOptions,
+    options: &SimpleFileOptions,
     settings: Option<&PresentationSettings>,
+    skip_table_styles: bool,
 ) -> Result<()> {
     let pres_props = create_pres_props_xml(settings);
     zip.start_file("ppt/presProps.xml", *options)?;
@@ -128,16 +133,18 @@ fn write_standard_package_parts<W: Write + Seek>(
     zip.start_file("ppt/viewProps.xml", *options)?;
     zip.write_all(view_props.as_bytes())?;
 
-    let table_styles = create_table_styles_xml();
-    zip.start_file("ppt/tableStyles.xml", *options)?;
-    zip.write_all(table_styles.as_bytes())?;
+    if !skip_table_styles {
+        let table_styles = create_table_styles_xml();
+        zip.start_file("ppt/tableStyles.xml", *options)?;
+        zip.write_all(table_styles.as_bytes())?;
+    }
     Ok(())
 }
 
 /// Write handout master when print settings use handouts.
 fn write_handout_master<W: Write + Seek>(
     zip: &mut ZipWriter<W>,
-    options: &FileOptions,
+    options: &SimpleFileOptions,
     settings: Option<&PresentationSettings>,
 ) -> Result<()> {
     use crate::generator::slide_content::print_settings::PrintSettings;
@@ -162,7 +169,7 @@ fn write_handout_master<W: Write + Seek>(
 /// Write notes master files if needed
 fn write_notes_master<W: Write + Seek>(
     zip: &mut ZipWriter<W>,
-    options: &FileOptions,
+    options: &SimpleFileOptions,
 ) -> Result<()> {
     let notes_master = create_notes_master_xml();
     zip.start_file("ppt/notesMasters/notesMaster1.xml", *options)?;
@@ -180,14 +187,21 @@ fn write_notes_master<W: Write + Seek>(
 /// Write theme and layout files
 fn write_theme_and_layouts<W: Write + Seek>(
     zip: &mut ZipWriter<W>,
-    options: &FileOptions,
+    options: &SimpleFileOptions,
     settings: Option<&PresentationSettings>,
     template: Option<&PptxTemplate>,
 ) -> Result<()> {
     let print = settings.and_then(|s| s.print.as_ref());
 
     if let Some(tmpl) = template {
+        let custom_theme = settings.and_then(|s| s.theme.as_ref()).is_some();
         for (path, data) in tmpl.parts() {
+            // A custom theme overrides the template's cloned theme; writing
+            // both would produce a duplicate `ppt/theme/theme1.xml` entry,
+            // which zip 9 readers reject.
+            if custom_theme && path == "ppt/theme/theme1.xml" {
+                continue;
+            }
             zip.start_file(path, *options)?;
             zip.write_all(data)?;
         }
@@ -248,7 +262,7 @@ fn write_theme_and_layouts<W: Write + Seek>(
 /// Write document properties
 fn write_document_properties<W: Write + Seek>(
     zip: &mut ZipWriter<W>,
-    options: &FileOptions,
+    options: &SimpleFileOptions,
     title: &str,
     slide_count: usize,
     notes_count: usize,
@@ -279,7 +293,7 @@ struct PackageCoreParams<'a> {
 /// Steps 2–4: `_rels/.rels`, presentation relationships, and `presentation.xml`.
 fn write_package_core<W: Write + Seek>(
     zip: &mut ZipWriter<W>,
-    options: &FileOptions,
+    options: &SimpleFileOptions,
     params: PackageCoreParams<'_>,
 ) -> Result<()> {
     let rels = create_rels_xml_with_signature(params.has_signature);
@@ -326,11 +340,12 @@ fn write_package_core<W: Write + Seek>(
 /// Steps 5–6: presProps/viewProps/tableStyles and optional handout master.
 fn write_package_masters<W: Write + Seek>(
     zip: &mut ZipWriter<W>,
-    options: &FileOptions,
+    options: &SimpleFileOptions,
     has_handout: bool,
     settings: Option<&PresentationSettings>,
+    skip_table_styles: bool,
 ) -> Result<()> {
-    write_standard_package_parts(zip, options, settings)?;
+    write_standard_package_parts(zip, options, settings, skip_table_styles)?;
     if has_handout {
         write_handout_master(zip, options, settings)?;
     }
@@ -340,7 +355,7 @@ fn write_package_masters<W: Write + Seek>(
 /// Steps 14–16: embedded fonts, digital signature, comment authors.
 fn write_package_optional_parts<W: Write + Seek>(
     zip: &mut ZipWriter<W>,
-    options: &FileOptions,
+    options: &SimpleFileOptions,
     has_signature: bool,
     settings: Option<&PresentationSettings>,
 ) -> Result<()> {
@@ -360,7 +375,7 @@ fn write_package_optional_parts<W: Write + Seek>(
 /// Write all package files to the ZIP archive (eager version with Vec<SlideContent>)
 pub(crate) fn write_package_files<W: Write + Seek>(
     zip: &mut ZipWriter<W>,
-    options: &FileOptions,
+    options: &SimpleFileOptions,
     title: &str,
     slide_count: usize,
     custom_slides: Option<&[SlideContent]>,
@@ -411,7 +426,7 @@ pub(crate) fn write_package_files<W: Write + Seek>(
             settings: settings.as_ref(),
         },
     )?;
-    write_package_masters(zip, options, has_handout, settings.as_ref())?;
+    write_package_masters(zip, options, has_handout, settings.as_ref(), template.is_some())?;
 
     // 7. Slides
     write_slides(zip, options, slide_count, custom_slides)?;
@@ -458,7 +473,7 @@ pub(crate) fn write_package_files<W: Write + Seek>(
 /// Write all package files to the ZIP archive (lazy version with LazySlideSource)
 pub(crate) fn write_package_files_lazy<W: Write + Seek>(
     zip: &mut ZipWriter<W>,
-    options: &FileOptions,
+    options: &SimpleFileOptions,
     title: &str,
     slides: &dyn LazySlideSource,
     mut settings: Option<PresentationSettings>,
@@ -528,7 +543,7 @@ pub(crate) fn write_package_files_lazy<W: Write + Seek>(
             settings: settings.as_ref(),
         },
     )?;
-    write_package_masters(zip, options, has_handout, settings.as_ref())?;
+    write_package_masters(zip, options, has_handout, settings.as_ref(), template.is_some())?;
 
     // 7–8–12. Slides, relationships, and charts (single pass per slide)
     write_slide_packages_lazy(
@@ -571,7 +586,7 @@ pub(crate) fn write_package_files_lazy<W: Write + Seek>(
 /// Write a chart part with rels and embedded Excel workbook.
 fn write_chart_package<W: Write + Seek>(
     zip: &mut ZipWriter<W>,
-    options: &FileOptions,
+    options: &SimpleFileOptions,
     chart_idx: usize,
     chart: &crate::generator::charts::Chart,
 ) -> Result<()> {
@@ -595,7 +610,7 @@ fn write_chart_package<W: Write + Seek>(
 /// Write slide XML, relationships, and chart parts in one pass (lazy version).
 fn write_slide_packages_lazy<W: Write + Seek>(
     zip: &mut ZipWriter<W>,
-    options: &FileOptions,
+    options: &SimpleFileOptions,
     slides: &dyn LazySlideSource,
     slide_chart_start_indices: &[usize],
     template: Option<&PptxTemplate>,
@@ -734,7 +749,7 @@ fn write_slide_packages_lazy<W: Write + Seek>(
 /// Write notes relationship files (lazy version)
 fn write_notes_relationships_lazy<W: Write + Seek>(
     zip: &mut ZipWriter<W>,
-    options: &FileOptions,
+    options: &SimpleFileOptions,
     slides: &dyn LazySlideSource,
 ) -> Result<()> {
     let mut notes_part_num = 0usize;
@@ -760,7 +775,7 @@ fn write_notes_relationships_lazy<W: Write + Seek>(
 /// Write slide XML files (eager version)
 fn write_slides<W: Write + Seek>(
     zip: &mut ZipWriter<W>,
-    options: &FileOptions,
+    options: &SimpleFileOptions,
     slide_count: usize,
     custom_slides: Option<&[SlideContent]>,
 ) -> Result<()> {
@@ -856,7 +871,7 @@ fn write_slides<W: Write + Seek>(
 /// Write slide relationship files with notes and charts (eager version)
 fn write_slide_relationships_extended<W: Write + Seek>(
     zip: &mut ZipWriter<W>,
-    options: &FileOptions,
+    options: &SimpleFileOptions,
     custom_slides: Option<&[SlideContent]>,
     slide_chart_start_indices: &[usize],
     slide_count: usize,
@@ -968,7 +983,7 @@ fn write_slide_relationships_extended<W: Write + Seek>(
 /// Write chart files (eager version)
 fn write_charts<W: Write + Seek>(
     zip: &mut ZipWriter<W>,
-    options: &FileOptions,
+    options: &SimpleFileOptions,
     custom_slides: Option<&[SlideContent]>,
     slide_chart_start_indices: &[usize],
 ) -> Result<()> {
@@ -987,7 +1002,7 @@ fn write_charts<W: Write + Seek>(
 /// Write notes relationship files (eager version)
 fn write_notes_relationships<W: Write + Seek>(
     zip: &mut ZipWriter<W>,
-    options: &FileOptions,
+    options: &SimpleFileOptions,
     custom_slides: Option<&[SlideContent]>,
 ) -> Result<()> {
     if let Some(slides) = custom_slides {
@@ -1011,7 +1026,7 @@ fn write_notes_relationships<W: Write + Seek>(
 /// Write embedded font data parts to `ppt/fonts/`.
 fn write_embedded_font_parts<W: Write + Seek>(
     zip: &mut ZipWriter<W>,
-    options: &FileOptions,
+    options: &SimpleFileOptions,
     fonts: &super::super::slide_content::embedded_fonts::EmbeddedFontList,
 ) -> Result<()> {
     for font in fonts.fonts() {
@@ -1024,7 +1039,7 @@ fn write_embedded_font_parts<W: Write + Seek>(
 /// Write image files to ppt/media/
 fn write_images<W: Write + Seek>(
     zip: &mut ZipWriter<W>,
-    options: &FileOptions,
+    options: &SimpleFileOptions,
     custom_slides: Option<&[SlideContent]>,
 ) -> Result<()> {
     if let Some(slides) = custom_slides {
@@ -1042,7 +1057,7 @@ fn write_images<W: Write + Seek>(
 /// Write digital signature parts (`_xmlsignatures/`).
 fn write_digital_signature_parts<W: Write + Seek>(
     zip: &mut ZipWriter<W>,
-    options: &FileOptions,
+    options: &SimpleFileOptions,
     settings: Option<&PresentationSettings>,
 ) -> Result<()> {
     let signature = settings
@@ -1062,7 +1077,7 @@ fn write_digital_signature_parts<W: Write + Seek>(
 /// Write image files from a lazy slide source.
 fn write_images_lazy<W: Write + Seek>(
     zip: &mut ZipWriter<W>,
-    options: &FileOptions,
+    options: &SimpleFileOptions,
     slides: &dyn LazySlideSource,
 ) -> Result<()> {
     let registry = build_media_registry_lazy(slides);
@@ -1078,7 +1093,7 @@ fn write_images_lazy<W: Write + Seek>(
 /// Write video/audio parts (`ppt/media/mediaN.{ext}`).
 fn write_media_files<W: Write + Seek>(
     zip: &mut ZipWriter<W>,
-    options: &FileOptions,
+    options: &SimpleFileOptions,
     registry: &MediaRegistry,
 ) -> Result<()> {
     for (i, (bytes, ext)) in registry.media_files().iter().enumerate() {

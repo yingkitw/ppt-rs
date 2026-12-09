@@ -98,6 +98,7 @@ Repository: [github.com/yingkitw/ppt-rs](https://github.com/yingkitw/ppt-rs). Op
 - ✏️ **TextFrame editing** - `PresentationEditor::set_shape_text()` / `add_paragraph()` / `add_paragraph_with_format()` / `set_title_text()` on imported decks (python-pptx parity: `tf.text = …`, `tf.add_paragraph()`, `p.level` / `p.font.bold`); `ParsedShape::has_text_frame()` predicate for safe editing
 - 📐 **Text autofit** - `SlideContent::autofit(AutoFit)` / `TextFrame::autofit(AutoFit)` emit `<a:noAutofit/>`, `<a:normAutofit/>` (shrink text on overflow), or `<a:spAutoFit/>` as the first `<a:bodyPr>` child (python-pptx `TextFrame.auto_size` parity); default-off keeps output byte-identical
 - 📏 **Text insets** - `SlideContent::text_insets(TextInsets::new(l, r, t, b))` sets custom EMU insets on every title/body text frame (python-pptx `TextFrame.margin_*` parity); unset keeps PowerPoint's standard defaults
+- 🖼️ **SVG images** - `ImageBuilder::svg(svg, png_fallback, w, h)` embeds the two-part SVG mechanism PowerPoint requires: a raster fallback blip plus the vector part via the blip's `asvg:svgBlip` extension (PptxGenJS parity); bare SVGs also embed but may not render in PowerPoint
 - ✏️ **Freeform shapes** - `FreeformBuilder::new(x, y).add_line_segments(&[…]).close_path().build()` draws arbitrary polylines as `<a:custGeom>` paths (python-pptx `build_freeform` parity), positioned at the bounding box with normalized path points
 - 🎨 **Embedded themes** - Brand decks with custom colors and fonts via `PresentationTheme` (v0.2.16)
 - ⚡ **Large decks** - Lazy slide loading and optimized generation for 100+ slides (v0.2.17)
@@ -105,6 +106,8 @@ Repository: [github.com/yingkitw/ppt-rs](https://github.com/yingkitw/ppt-rs). Op
 - 🛡️ **PowerPoint compat gate** - Structured `validate_package_bytes()` report + debug assert on every generated deck so files open without repair (v0.2.19)
 - 📊 **Editable charts** - Charts embed an Excel workbook (`ppt/embeddings/*.xlsx`) so they're editable in PowerPoint (v0.2.19)
 - 📋 **Long-table pagination** - `Presentation::add_table_pages()` splits long tables across slides and repeats configured header rows
+- 🎨 **Table style flags** - `TableBuilder::first_row(false)` / `horz_banding(false)` / `first_col(true)` / … control the `<a:tblPr>` banding and emphasis booleans (python-pptx parity); the default keeps the historical header+banded look
+- 📏 **Cell margins** - `TableCell::with_margins(l, r, t, b)` sets per-cell EMU insets (`marL`/`marR`/`marT`/`marB`, python-pptx `_Cell.margin_*` parity); unset keeps PowerPoint's standard defaults
 - 🔄 **Round-trip capable** - Export to Markdown, HTML, images (PNG/JPEG), compress PPTX files — PDF and image export need no LibreOffice
 - ✅ **Actually works** - Generates valid PPTX files that open in all major presentation software
 - ✅ **Complete implementation** - Full ECMA-376 Office Open XML compliance

@@ -31,7 +31,9 @@ impl PackageContext {
         for i in 0..archive.len() {
             if let Ok(file) = archive.by_index(i) {
                 if !file.is_dir() {
-                    names.insert(file.name().to_string());
+                    if let Ok(name) = file.name() {
+                        names.insert(name.into_owned());
+                    }
                 }
             }
         }

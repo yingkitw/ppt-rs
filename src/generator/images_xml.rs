@@ -9,7 +9,15 @@ use crate::generator::images::Image;
 /// Generate image XML for a slide
 pub fn generate_image_xml(image: &Image, shape_id: usize, rel_id: usize) -> String {
     let rel_id_str = format!("rId{rel_id}");
-    let blip_fill = generate_blip_fill_xml(&rel_id_str, image.crop.as_ref());
+    // SVG with a raster fallback: the blip embeds the PNG part (rel_id) and the
+    // svgBlip extension references the SVG part (rel_id + 1, allocated right
+    // after it by the rel planner).
+    let svg_rel_id = if image.svg_fallback.is_some() {
+        Some(rel_id + 1)
+    } else {
+        None
+    };
+    let blip_fill = generate_blip_fill_xml(&rel_id_str, image.crop.as_ref(), svg_rel_id);
     let effects_xml = generate_effect_list_xml(&image.effects);
     let descr_attr = image
         .alt_text

@@ -29,11 +29,13 @@ fn append_image_content_type_defaults(xml: &mut String, media_exts: &[String]) {
     let mut has_jpg = false;
     let mut has_png = false;
     let mut has_gif = false;
+    let mut has_svg = false;
     for ext in media_exts {
         match ext.as_str() {
             "jpg" | "jpeg" => has_jpg = true,
             "png" => has_png = true,
             "gif" => has_gif = true,
+            "svg" => has_svg = true,
             _ => {}
         }
     }
@@ -45,6 +47,9 @@ fn append_image_content_type_defaults(xml: &mut String, media_exts: &[String]) {
     }
     if has_gif {
         xml.push_str(r#"<Default Extension="gif" ContentType="image/gif"/>"#);
+    }
+    if has_svg {
+        xml.push_str(r#"<Default Extension="svg" ContentType="image/svg+xml"/>"#);
     }
 }
 

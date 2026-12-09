@@ -50,10 +50,10 @@ fn youtube_video_uses_external_relationships_and_no_media_file() {
         2
     );
     assert!(archive
-        .file_names()
+        .file_names().map(|n| n.unwrap())
         .all(|name| name != "ppt/media/media1.mp4"));
     assert!(archive
-        .file_names()
+        .file_names().map(|n| n.unwrap())
         .any(|name| name == "ppt/media/image1.png"));
 }
 

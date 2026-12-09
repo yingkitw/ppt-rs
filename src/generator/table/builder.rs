@@ -7,6 +7,68 @@ use crate::generator::constants::{CONTENT_X, CONTENT_Y_START, SLIDE_HEIGHT};
 const DEFAULT_ROW_HEIGHT: u32 = 400_000;
 const TABLE_BOTTOM_MARGIN: u32 = 400_000;
 
+/// `<a:tblPr>` style flags driving PowerPoint's built-in table-style banding
+/// (python-pptx `Table.first_row` / `last_row` / `first_col` / `last_col` /
+/// `horz_banding` / `vert_banding` parity).
+///
+/// The default matches ppt-rs's historical emission: a styled header row and
+/// horizontal banding.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TableStyleFlags {
+    /// Distinct formatting for the first row (column headings).
+    pub first_row: bool,
+    /// Distinct formatting for the last row (totals row).
+    pub last_row: bool,
+    /// Distinct formatting for the first column (side headings).
+    pub first_col: bool,
+    /// Distinct formatting for the last column (totals column).
+    pub last_col: bool,
+    /// Alternating row shading.
+    pub horz_banding: bool,
+    /// Alternating column shading.
+    pub vert_banding: bool,
+}
+
+impl Default for TableStyleFlags {
+    fn default() -> Self {
+        TableStyleFlags {
+            first_row: true,
+            last_row: false,
+            first_col: false,
+            last_col: false,
+            horz_banding: true,
+            vert_banding: false,
+        }
+    }
+}
+
+impl TableStyleFlags {
+    /// The `<a:tblPr>` attribute string in schema order; only enabled flags
+    /// are emitted (OOXML defaults the rest to false).
+    pub(crate) fn to_attrs(self) -> String {
+        let mut attrs = String::new();
+        if self.first_row {
+            attrs.push_str(" firstRow=\"1\"");
+        }
+        if self.first_col {
+            attrs.push_str(" firstCol=\"1\"");
+        }
+        if self.last_row {
+            attrs.push_str(" lastRow=\"1\"");
+        }
+        if self.last_col {
+            attrs.push_str(" lastCol=\"1\"");
+        }
+        if self.horz_banding {
+            attrs.push_str(" bandRow=\"1\"");
+        }
+        if self.vert_banding {
+            attrs.push_str(" bandCol=\"1\"");
+        }
+        attrs
+    }
+}
+
 /// Table definition with rows and positioning
 #[derive(Clone, Debug)]
 pub struct Table {
@@ -18,6 +80,9 @@ pub struct Table {
     pub x: u32,
     /// Y position in EMU
     pub y: u32,
+    /// `<a:tblPr>` style flags; the default reproduces the historical
+    /// `firstRow="1" bandRow="1"` emission.
+    pub table_style: TableStyleFlags,
 }
 
 impl Table {
@@ -28,6 +93,7 @@ impl Table {
             column_widths,
             x,
             y,
+            table_style: TableStyleFlags::default(),
         }
     }
 
@@ -45,6 +111,7 @@ impl Table {
             column_widths,
             x,
             y,
+            table_style: TableStyleFlags::default(),
         }
     }
 
@@ -79,6 +146,7 @@ pub struct TableBuilder {
     rows: Vec<TableRow>,
     placement: ElementPlacement,
     position_set: bool,
+    style: TableStyleFlags,
 }
 
 impl TableBuilder {
@@ -89,6 +157,7 @@ impl TableBuilder {
             rows: Vec::new(),
             placement: ElementPlacement::new(),
             position_set: false,
+            style: TableStyleFlags::default(),
         }
     }
 
@@ -102,6 +171,42 @@ impl TableBuilder {
     pub fn position(mut self, x: u32, y: u32) -> Self {
         self.placement.set_position(x, y);
         self.position_set = true;
+        self
+    }
+
+    /// Enable or disable distinct first-row formatting (`<a:tblPr firstRow>`)
+    pub fn first_row(mut self, enabled: bool) -> Self {
+        self.style.first_row = enabled;
+        self
+    }
+
+    /// Enable or disable distinct last-row formatting (`<a:tblPr lastRow>`)
+    pub fn last_row(mut self, enabled: bool) -> Self {
+        self.style.last_row = enabled;
+        self
+    }
+
+    /// Enable or disable distinct first-column formatting (`<a:tblPr firstCol>`)
+    pub fn first_col(mut self, enabled: bool) -> Self {
+        self.style.first_col = enabled;
+        self
+    }
+
+    /// Enable or disable distinct last-column formatting (`<a:tblPr lastCol>`)
+    pub fn last_col(mut self, enabled: bool) -> Self {
+        self.style.last_col = enabled;
+        self
+    }
+
+    /// Enable or disable alternating row shading (`<a:tblPr bandRow>`)
+    pub fn horz_banding(mut self, enabled: bool) -> Self {
+        self.style.horz_banding = enabled;
+        self
+    }
+
+    /// Enable or disable alternating column shading (`<a:tblPr bandCol>`)
+    pub fn vert_banding(mut self, enabled: bool) -> Self {
+        self.style.vert_banding = enabled;
         self
     }
 
@@ -119,6 +224,7 @@ impl TableBuilder {
             column_widths: self.column_widths,
             x: self.placement.x,
             y: self.placement.y,
+            table_style: self.style,
         }
     }
 
@@ -173,12 +279,14 @@ impl TableBuilder {
                 }
             }
 
-            pages.push(Table::new(
+            let mut page = Table::new(
                 rows,
                 table.column_widths.clone(),
                 table.x,
                 table.y,
-            ));
+            );
+            page.table_style = table.table_style;
+            pages.push(page);
         }
 
         pages
@@ -262,5 +370,53 @@ mod tests {
             .position(0, 0)
             .build_pages(1);
         assert_eq!((pages[0].x, pages[0].y), (0, 0));
+    }
+
+    #[test]
+    fn default_style_flags_reproduce_legacy_tbl_pr() {
+        let table = TableBuilder::new(vec![1_000_000])
+            .add_simple_row(vec!["Header"])
+            .build();
+        assert_eq!(
+            table.table_style.to_attrs(),
+            " firstRow=\"1\" bandRow=\"1\""
+        );
+    }
+
+    #[test]
+    fn style_flag_toggles_emit_each_attribute() {
+        let table = TableBuilder::new(vec![1_000_000])
+            .add_simple_row(vec!["Header"])
+            .horz_banding(false)
+            .first_col(true)
+            .last_row(true)
+            .vert_banding(true)
+            .build();
+        let attrs = table.table_style.to_attrs();
+        assert!(attrs.contains(" firstCol=\"1\""));
+        assert!(attrs.contains(" lastRow=\"1\""));
+        assert!(attrs.contains(" bandCol=\"1\""));
+        assert!(!attrs.contains("bandRow"));
+        assert!(!attrs.contains("lastCol"));
+    }
+
+    #[test]
+    fn all_flags_off_emit_empty_tbl_pr() {
+        let table = TableBuilder::new(vec![1_000_000])
+            .add_simple_row(vec!["Header"])
+            .first_row(false)
+            .horz_banding(false)
+            .build();
+        assert_eq!(table.table_style.to_attrs(), "");
+    }
+
+    #[test]
+    fn build_pages_inherit_style_flags() {
+        let pages = TableBuilder::new(vec![1_000_000])
+            .add_simple_row(vec!["Header"])
+            .first_row(false)
+            .horz_banding(false)
+            .build_pages(1);
+        assert_eq!(pages[0].table_style.to_attrs(), "");
     }
 }

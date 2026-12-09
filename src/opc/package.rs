@@ -38,7 +38,8 @@ impl Package {
             if !file.is_dir() {
                 let mut content = Vec::new();
                 file.read_to_end(&mut content)?;
-                parts.insert(file.name().to_string(), content);
+                let name = file.name()?.into_owned();
+                parts.insert(name, content);
             }
         }
 
@@ -57,7 +58,7 @@ impl Package {
         let mut archive = zip::ZipWriter::new(writer);
 
         for (path, content) in &self.parts {
-            let options = zip::write::FileOptions::default();
+            let options = zip::write::SimpleFileOptions::default();
             archive.start_file(path, options)?;
             std::io::Write::write_all(&mut archive, content)?;
         }

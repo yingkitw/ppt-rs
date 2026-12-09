@@ -82,20 +82,26 @@ pub fn body_props_xml(_cell: &TableCell) -> String {
     r#"<a:bodyPr/>"#.to_string()
 }
 
-/// Cell properties (`<a:tcPr>`) including background and vertical alignment.
+/// Cell properties (`<a:tcPr>`) including margins, background, and vertical
+/// alignment.
 pub fn tc_properties_xml(cell: &TableCell) -> String {
     let anchor = if cell.valign == CellVAlign::Middle {
         String::new()
     } else {
         format!(r#" anchor="{}""#, cell.valign.as_str())
     };
+    let mut attrs = cell
+        .margins
+        .map(super::cell::CellMargins::to_attrs)
+        .unwrap_or_default();
+    attrs.push_str(&anchor);
 
     if let Some(ref background) = cell.background_color {
-        format!(r#"<a:tcPr{anchor}>{}</a:tcPr>"#, color_to_xml(background))
-    } else if anchor.is_empty() {
+        format!(r#"<a:tcPr{attrs}>{}</a:tcPr>"#, color_to_xml(background))
+    } else if attrs.is_empty() {
         "<a:tcPr/>".to_string()
     } else {
-        format!(r#"<a:tcPr{anchor}/>"#)
+        format!(r#"<a:tcPr{attrs}/>"#)
     }
 }
 
@@ -182,5 +188,23 @@ mod tests {
     fn test_merge_attrs_uses_cell_merge_state() {
         let cell = TableCell::new("").h_merge();
         assert!(merge_attrs_from_cell(&cell).contains("hMerge"));
+    }
+
+    #[test]
+    fn test_tc_properties_margins_precede_anchor() {
+        let cell = TableCell::new("Tight")
+            .with_margins(0, 200_000, 100_000, 300_000)
+            .valign_top();
+        let xml = tc_properties_xml(&cell);
+        assert!(
+            xml.contains(r#"<a:tcPr marL="0" marR="200000" marT="100000" marB="300000" anchor="t"/>"#),
+            "margin attrs must precede anchor, got: {xml}"
+        );
+    }
+
+    #[test]
+    fn test_tc_properties_without_margins_unchanged() {
+        let cell = TableCell::new("Plain");
+        assert_eq!(tc_properties_xml(&cell), "<a:tcPr/>");
     }
 }

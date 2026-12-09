@@ -230,6 +230,35 @@ Shape::new(ShapeType::Rectangle, x, y, width, height)
 | Custom geometry | Freeform (via `FreeformBuilder`, emitted as `<a:custGeom>`) |
 | Other | Heart, Lightning, Moon, Sun, Cloud |
 
+#### TableStyleFlags
+
+`<a:tblPr>` style flags (python-pptx `Table.first_row`/`last_row`/`first_col`/`last_col`/
+`horz_banding`/`vert_banding` parity), set on `TableBuilder` via individual toggles:
+
+```rust
+TableBuilder::new(vec![3_000_000, 3_000_000])
+    .first_row(true)      // distinct header-row formatting (default: on)
+    .horz_banding(false)  // alternating row shading (default: on)
+    .first_col(true)      // distinct first-column formatting (default: off)
+    // also: last_row, last_col, vert_banding
+```
+
+Only enabled flags are emitted as `="1"` attributes; the default reproduces the
+historical `<a:tblPr firstRow="1" bandRow="1"/>` byte-for-byte, and turning everything
+off emits a bare `<a:tblPr/>`. Paged tables (`build_pages`) inherit the flags.
+
+#### Cell margins
+
+Per-cell EMU insets (python-pptx `_Cell.margin_left/right/top/bottom` parity), emitted
+as `marL`/`marR`/`marT`/`marB` attributes on `<a:tcPr>`:
+
+```rust
+TableCell::new("Tight").with_margins(0, 200_000, 100_000, 300_000)
+```
+
+Unset margins emit no attributes (PowerPoint's 91440/45720 defaults apply); margin
+attributes precede `anchor` and compose with the background fill.
+
 #### Freeform (custom geometry)
 
 ```rust
@@ -241,6 +270,20 @@ let triangle = FreeformBuilder::new(914_400, 914_400)
     .build()?;                    // Result<Shape>; rejects <2 points / zero-area bbox
 // Emitted as <a:custGeom><a:pathLst><a:path w="…" h="…"><a:moveTo/>…</a:path></a:pathLst></a:custGeom>
 ```
+
+#### SVG images
+
+```rust
+// PowerPoint renders SVG through a raster fallback blip plus the vector part
+// referenced by the blip's asvg:svgBlip extension; both parts are embedded.
+let logo = ImageBuilder::svg(svg_bytes, png_fallback, 1_904_000, 952_000).build();
+// Or attach a fallback to an existing SVG image:
+let logo = Image::from_bytes(svg_bytes, w, h, "SVG").with_svg_fallback_bytes(png_bytes);
+```
+
+The SVG dimensions must be supplied explicitly (EMU). Without a fallback the SVG is
+embedded as a single bare blip, which the package validators accept but PowerPoint may
+not render — always prefer the fallback form.
 
 #### Connector
 

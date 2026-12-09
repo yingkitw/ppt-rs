@@ -22,7 +22,10 @@ pub fn generate_table_xml(table: &Table, shape_id: usize) -> String {
     writer.raw("<p:xfrm>");
     writer.empty_element("a:off", &[("x", &x), ("y", &y)]);
     writer.empty_element("a:ext", &[("cx", &width), ("cy", &height)]);
-    writer.raw("</p:xfrm><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/table\"><a:tbl><a:tblPr firstRow=\"1\" bandRow=\"1\"/><a:tblGrid>");
+    let tbl_pr_attrs = table.table_style.to_attrs();
+    writer.raw(&format!(
+        "</p:xfrm><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/table\"><a:tbl><a:tblPr{tbl_pr_attrs}/><a:tblGrid>"
+    ));
 
     for (col_idx, col_width) in table.column_widths.iter().enumerate() {
         let col_id = 20_000 + col_idx;

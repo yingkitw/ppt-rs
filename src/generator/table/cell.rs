@@ -42,6 +42,39 @@ impl CellVAlign {
     }
 }
 
+/// Cell text insets in EMU (python-pptx `_Cell.margin_left/right/top/bottom`
+/// parity; OOXML `marL`/`marR`/`marT`/`marB` on `<a:tcPr>`).
+///
+/// PowerPoint's defaults are 91440 EMU (0.1") left/right and 45720 EMU (0.05")
+/// top/bottom; unset margins emit no attributes so those defaults apply.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CellMargins {
+    pub left: u32,
+    pub right: u32,
+    pub top: u32,
+    pub bottom: u32,
+}
+
+impl CellMargins {
+    /// Create margins from EMU values.
+    pub fn new(left: u32, right: u32, top: u32, bottom: u32) -> Self {
+        CellMargins {
+            left,
+            right,
+            top,
+            bottom,
+        }
+    }
+
+    /// The `<a:tcPr>` attribute string in schema order (leading space included).
+    pub(crate) fn to_attrs(self) -> String {
+        format!(
+            " marL=\"{}\" marR=\"{}\" marT=\"{}\" marB=\"{}\"",
+            self.left, self.right, self.top, self.bottom
+        )
+    }
+}
+
 /// Table cell content with formatting options
 #[derive(Clone, Debug)]
 pub struct TableCell {
@@ -75,6 +108,9 @@ pub struct TableCell {
     pub h_merge: bool,
     /// Whether this cell is vertically merged (covered by a rowSpan)
     pub v_merge: bool,
+    /// Cell text insets; `None` emits no margin attributes (PowerPoint's
+    /// 91440/45720 defaults apply).
+    pub margins: Option<CellMargins>,
 }
 
 impl TableCell {
@@ -96,7 +132,14 @@ impl TableCell {
             row_span: None,
             h_merge: false,
             v_merge: false,
+            margins: None,
         }
+    }
+
+    /// Set the cell text insets in EMU (python-pptx `_Cell.margin_*` parity)
+    pub fn with_margins(mut self, left: u32, right: u32, top: u32, bottom: u32) -> Self {
+        self.margins = Some(CellMargins::new(left, right, top, bottom));
+        self
     }
 
     /// Set cell text as bold

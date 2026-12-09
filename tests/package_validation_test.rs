@@ -20,7 +20,7 @@ use ppt_rs::generator::{
 };
 use zip::ZipArchive;
 use zip::ZipWriter;
-use zip::write::FileOptions;
+use zip::write::SimpleFileOptions;
 
 use common::{assert_package_file_valid, assert_package_valid, issues_in_category};
 
@@ -142,11 +142,11 @@ fn broken_relationship_target_is_detected() {
     let mut out = Vec::new();
     {
         let mut zip = ZipWriter::new(Cursor::new(&mut out));
-        let options = FileOptions::default();
+        let options = SimpleFileOptions::default();
         let mut archive = ZipArchive::new(Cursor::new(&bytes)).unwrap();
         for i in 0..archive.len() {
             let mut file = archive.by_index(i).unwrap();
-            let name = file.name().to_string();
+            let name = file.name().unwrap().to_string();
             let mut buf = Vec::new();
             file.read_to_end(&mut buf).unwrap();
             zip.start_file(&name, options).unwrap();

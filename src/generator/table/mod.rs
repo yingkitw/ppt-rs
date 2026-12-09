@@ -15,8 +15,8 @@ mod row;
 mod style;
 mod xml;
 
-pub use builder::{Table, TableBuilder};
-pub use cell::{CellAlign, CellVAlign, TableCell};
+pub use builder::{Table, TableBuilder, TableStyleFlags};
+pub use cell::{CellAlign, CellMargins, CellVAlign, TableCell};
 pub use format::generate_cell_xml;
 pub use row::TableRow;
 pub use style::{

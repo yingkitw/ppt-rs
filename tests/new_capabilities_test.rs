@@ -256,7 +256,7 @@ fn test_blip_fill_crop_module_matches_integrated_xml() {
         right: 0.15,
         bottom: 0.20,
     };
-    let module_xml = generate_blip_fill_xml("rId3", Some(&crop));
+    let module_xml = generate_blip_fill_xml("rId3", Some(&crop), None);
     let img = Image::new("crop.png", 1000, 1000, "PNG").with_crop(0.05, 0.10, 0.15, 0.20);
     let integrated = generate_image_xml(&img, 1, 3);
 

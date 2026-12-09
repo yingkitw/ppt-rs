@@ -38,8 +38,32 @@ pub fn generate_effect_xml(effect: &ImageEffect) -> String {
     }
 }
 
-/// Generate `<p:blipFill>` with optional crop via `<a:srcRect>`.
-pub fn generate_blip_fill_xml(rel_id: &str, crop: Option<&Crop>) -> String {
+/// Office 2016 extension URI for the SVG blip reference (`asvg:svgBlip`).
+pub const SVG_BLIP_EXT_URI: &str = "{96DAC541-7B7A-43D3-8B79-37D633B846F1}";
+const SVG_BLIP_NS: &str = "http://schemas.microsoft.com/office/drawing/2016/SVG/main";
+
+/// Generate `<p:blipFill>` with optional crop via `<a:srcRect>` and an
+/// optional SVG vector reference (`asvg:svgBlip`) inside the blip's `extLst`.
+///
+/// `svg_rel_id` is the relationship id of the SVG part; the main blip stays the
+/// raster fallback so older readers render the PNG.
+pub fn generate_blip_fill_xml(
+    rel_id: &str,
+    crop: Option<&Crop>,
+    svg_rel_id: Option<usize>,
+) -> String {
+    let blip = match svg_rel_id {
+        Some(svg_rel) => format!(
+            r#"<a:blip r:embed="{rel_id}">
+<a:extLst>
+<a:ext uri="{SVG_BLIP_EXT_URI}">
+<asvg:svgBlip xmlns:asvg="{SVG_BLIP_NS}" r:embed="rId{svg_rel}"/>
+</a:ext>
+</a:extLst>
+</a:blip>"#
+        ),
+        None => format!(r#"<a:blip r:embed="{rel_id}"/>"#),
+    };
     match crop {
         Some(crop) => {
             let l = (crop.left * 100_000.0) as u32;
@@ -54,7 +78,7 @@ pub fn generate_blip_fill_xml(rel_id: &str, crop: Option<&Crop>) -> String {
             }
             format!(
                 r#"<p:blipFill>
-<a:blip r:embed="{rel_id}"/>
+{blip}
 <a:srcRect{attrs}/>
 <a:stretch>
 <a:fillRect/>
@@ -64,7 +88,7 @@ pub fn generate_blip_fill_xml(rel_id: &str, crop: Option<&Crop>) -> String {
         }
         None => format!(
             r#"<p:blipFill>
-<a:blip r:embed="{rel_id}"/>
+{blip}
 <a:stretch>
 <a:fillRect/>
 </a:stretch>
@@ -100,7 +124,7 @@ mod tests {
 
     #[test]
     fn test_blip_fill_without_crop() {
-        let xml = generate_blip_fill_xml("rId1", None);
+        let xml = generate_blip_fill_xml("rId1", None, None);
         assert!(xml.contains(r#"r:embed="rId1""#));
         assert!(!xml.contains("srcRect"));
     }
@@ -113,8 +137,17 @@ mod tests {
             right: 0.3,
             bottom: 0.4,
         };
-        let xml = generate_blip_fill_xml("rId2", Some(&crop));
+        let xml = generate_blip_fill_xml("rId2", Some(&crop), None);
         assert!(xml.contains(r#"l="10000""#));
         assert!(xml.contains(r#"t="20000""#));
+    }
+
+    #[test]
+    fn test_blip_fill_with_svg_extension() {
+        let xml = generate_blip_fill_xml("rId3", None, Some(4));
+        assert!(xml.contains(r#"<a:blip r:embed="rId3">"#));
+        assert!(xml.contains(SVG_BLIP_EXT_URI));
+        assert!(xml.contains(r#"<asvg:svgBlip xmlns:asvg="http://schemas.microsoft.com/office/drawing/2016/SVG/main" r:embed="rId4"/>"#));
+        assert!(xml.starts_with("<p:blipFill>"));
     }
 }
