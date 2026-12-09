@@ -85,7 +85,7 @@ Repository: [github.com/yingkitw/ppt-rs](https://github.com/yingkitw/ppt-rs). Op
 
 `ppt-rs` targets **Rust-native** services, CLIs, and agents that need **production-grade OOXML** without pulling another language runtime — while staying close to python-pptx ergonomics for text frames, layouts, and charts.
 
-**Latest (v0.2.39):** Python API accepts `[title, bullets]` list and tuple slides in `create_presentation`/`slides_to_file`; strict `cargo clippy --all-features --all-targets -- -D warnings` gate green. See [changelog notes](#what-makes-this-different) below for earlier milestones (PyPI, MCP, HTTP, `web2md`, PDF, validation API).
+**Latest (v0.2.39):** Python API accepts `[title, bullets]` list and tuple slides; text autofit, freeform shapes, text insets, table style flags, cell margins, and SVG images (raster fallback + `asvg:svgBlip`); `zip` 9 / `xml-rs` 1 migration; `cli` is now the default feature so `cargo install ppt-rs` installs the CLI. See [changelog notes](#what-makes-this-different) below for earlier milestones (PyPI, MCP, HTTP, `web2md`, PDF, validation API).
 
 ## Why ppt-rs?
 

@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "ppt-rs"
-version = "0.2.37"
+version = "0.2.39"
 description = "Markdown → PowerPoint in pure Rust (Python bindings). pip install ppt-rs — same engine as https://github.com/yingkitw/ppt-rs"
 readme = "README.md"
 license = { text = "Apache-2.0" }
