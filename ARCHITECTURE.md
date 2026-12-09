@@ -399,6 +399,7 @@ ZIP file is saved
 - `SlideContent` uses builder methods (`.add_bullet()`, `.table()`, `.add_shape()`)
 - `TableBuilder`, `ChartBuilder`, `ImageBuilder` provide fluent APIs
 - `Presentation::add_table_pages()` paginates by row height without changing the public `Table` layout
+- `SlideContent::autofit(AutoFit)` / `TextFrame::autofit(AutoFit)` thread one option through every title/body `<a:bodyPr>` emitter via a shared `body_pr_element` helper (`slide_xml/common.rs`); unset slides keep byte-identical self-closing output
 - `QuickPptx` in prelude for quick presentation creation
 
 ### 2. Factory Functions

@@ -96,6 +96,8 @@ Repository: [github.com/yingkitw/ppt-rs](https://github.com/yingkitw/ppt-rs). Op
 - 📥 **PDF to PPTX conversion** - `pptcli pdf2ppt input.pdf output.pptx` — extract slides from a PDF and emit a deck (uses the `pdf-native` renderer)
 - 📝 **Text extraction** - `extract_slide_texts_from_bytes(&bytes)` returns `Vec<Vec<String>>` (per-slide paragraphs) from a PPTX byte buffer — pure content extraction with no XML leakage
 - ✏️ **TextFrame editing** - `PresentationEditor::set_shape_text()` / `add_paragraph()` / `add_paragraph_with_format()` / `set_title_text()` on imported decks (python-pptx parity: `tf.text = …`, `tf.add_paragraph()`, `p.level` / `p.font.bold`); `ParsedShape::has_text_frame()` predicate for safe editing
+- 📐 **Text autofit** - `SlideContent::autofit(AutoFit)` / `TextFrame::autofit(AutoFit)` emit `<a:noAutofit/>`, `<a:normAutofit/>` (shrink text on overflow), or `<a:spAutoFit/>` as the first `<a:bodyPr>` child (python-pptx `TextFrame.auto_size` parity); default-off keeps output byte-identical
+- ✏️ **Freeform shapes** - `FreeformBuilder::new(x, y).add_line_segments(&[…]).close_path().build()` draws arbitrary polylines as `<a:custGeom>` paths (python-pptx `build_freeform` parity), positioned at the bounding box with normalized path points
 - 🎨 **Embedded themes** - Brand decks with custom colors and fonts via `PresentationTheme` (v0.2.16)
 - ⚡ **Large decks** - Lazy slide loading and optimized generation for 100+ slides (v0.2.17)
 - 🧩 **Templates & layouts** - Clone masters/theme/layouts from an existing deck (`--template`) and pick from 7 slide layouts per slide (v0.2.19)

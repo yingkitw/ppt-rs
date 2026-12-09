@@ -90,7 +90,7 @@ pub use pipeline::{
 pub use elements::{Color, Position, RgbColor, SchemeColor, Size, Transform};
 pub use exc::{PptxError, Result, messages};
 pub use generator::{
-    ArrowSize, ArrowType, Audio, AudioFormat, AudioOptions, BulletPoint, BulletStyle,
+    ArrowSize, ArrowType, Audio, AudioFormat, AudioOptions, AutoFit, BulletPoint, BulletStyle,
     CellMergeState, Chart, ChartBuilder, ChartSeries, ChartType, Comment, CommentAuthor,
     CommentAuthorList, ConnectionSite, Connector, ConnectorLine, ConnectorType, DigitalSignature,
     EmbeddedFont, EmbeddedFontList, FontCharset, FontStyle, FormattedText, GradientDirection,
@@ -106,6 +106,7 @@ pub use generator::{
     create_pptx_to_writer, create_pptx_with_content, create_pptx_with_content_to_writer,
     create_pptx_with_settings, create_pptx_with_template,
 };
+pub use generator::{CustomGeometry, FreeformBuilder};
 
 // Export convenience types for new capabilities
 pub use export::image_export::{

@@ -7,6 +7,7 @@ use crate::generator::images::Image;
 use crate::generator::media::{Audio, Video};
 use crate::generator::shapes::Shape;
 use crate::generator::table::Table;
+use crate::generator::text::AutoFit;
 
 use super::bullet::{BulletPoint, BulletStyle};
 use super::code_block::CodeBlock;
@@ -60,6 +61,9 @@ pub struct SlideContent {
     pub comments: SlideComments,
     /// Body placeholder Y (EMU) after auto-stacking table / code / bullets
     pub content_body_y: Option<u32>,
+    /// Text autofit applied to this slide's title and body text frames;
+    /// `None` emits no autofit element (PowerPoint inherits the layout default).
+    pub autofit: Option<AutoFit>,
 }
 
 impl SlideContent {
@@ -96,7 +100,15 @@ impl SlideContent {
             ink_annotations: None,
             comments: SlideComments::default(),
             content_body_y: None,
+            autofit: None,
         }
+    }
+
+    /// Set the text autofit mode applied to this slide's title and body text
+    /// frames (python-pptx `TextFrame.auto_size` parity).
+    pub fn autofit(mut self, autofit: AutoFit) -> Self {
+        self.autofit = Some(autofit);
+        self
     }
 
     /// Stack table, syntax-highlighted code blocks, bullet body, and images vertically.

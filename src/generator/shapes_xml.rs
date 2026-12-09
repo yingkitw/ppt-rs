@@ -40,6 +40,18 @@ pub fn generate_shape_xml(shape: &Shape, shape_id: u32) -> String {
         format!(r#"<p:cNvPr id="{}" name="Shape {}"/>"#, shape_id, shape_id)
     };
 
+    let geometry_xml = match &shape.custom_geometry {
+        Some(geometry) => geometry.to_xml(),
+        None => {
+            let preset = shape.shape_type.preset_name();
+            if preset.is_empty() {
+                String::new()
+            } else {
+                format!("<a:prstGeom prst=\"{preset}\">\n<a:avLst/>\n</a:prstGeom>")
+            }
+        }
+    };
+
     format!(
         r#"<p:sp>
 <p:nvSpPr>
@@ -52,9 +64,7 @@ pub fn generate_shape_xml(shape: &Shape, shape_id: u32) -> String {
 <a:off x="{}" y="{}"/>
 <a:ext cx="{}" cy="{}"/>
 </a:xfrm>
-<a:prstGeom prst="{}">
-<a:avLst/>
-</a:prstGeom>
+{geometry_xml}
 {}{}
 </p:spPr>
 {}
@@ -65,7 +75,6 @@ pub fn generate_shape_xml(shape: &Shape, shape_id: u32) -> String {
         shape.y,
         shape.width,
         shape.height,
-        shape.shape_type.preset_name(),
         fill_xml,
         line_xml,
         text_xml,

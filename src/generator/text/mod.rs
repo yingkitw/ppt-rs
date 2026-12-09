@@ -13,7 +13,7 @@ pub mod rtl;
 mod run;
 
 pub use format::{FormattedText, TextFormat, color_to_xml};
-pub use frame::TextFrame;
+pub use frame::{AutoFit, TextFrame};
 pub use paragraph::Paragraph;
 pub use rtl::{RtlLanguage, RtlTextProps, TextDirection};
 pub use run::Run;

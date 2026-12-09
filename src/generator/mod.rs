@@ -28,6 +28,7 @@ pub mod text;
 
 pub mod shapes;
 pub mod shapes_xml;
+pub mod freeform;
 
 // Table module (modularized)
 pub mod table;
@@ -74,6 +75,7 @@ pub use shapes::{
     GradientStop as ShapeGradientStop, Shape, ShapeFill, ShapeLine, ShapeType, cm_to_emu,
     emu_to_inches, inches_to_emu,
 };
+pub use freeform::{CustomGeometry, FreeformBuilder};
 pub use shapes_xml::{generate_connector_xml, generate_shape_xml, generate_shapes_xml};
 pub use slide_content::{
     BulletPoint, BulletStyle, BulletTextFormat, CellMergeState, CodeBlock, Comment, CommentAuthor,
@@ -90,8 +92,8 @@ pub use table::{
 };
 pub use template::PptxTemplate;
 pub use text::{
-    FormattedText, Paragraph, RtlLanguage, RtlTextProps, Run, TextAlign, TextAnchor, TextDirection,
-    TextFormat, TextFrame,
+    AutoFit, FormattedText, Paragraph, RtlLanguage, RtlTextProps, Run, TextAlign, TextAnchor,
+    TextDirection, TextFormat, TextFrame,
 };
 
 // New element exports

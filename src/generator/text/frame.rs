@@ -4,6 +4,31 @@ use super::TextAnchor;
 use super::paragraph::Paragraph;
 use crate::core::ToXml;
 
+/// Text autofit behavior for a text frame (python-pptx `TextFrame.auto_size` parity).
+///
+/// The autofit element must be the first child of `<a:bodyPr>` (schema order:
+/// `prstTxWarp?`, then the autofit choice).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AutoFit {
+    /// `<a:noAutofit/>` — explicitly disable autofit (python-pptx `MSO_AUTO_SIZE.NONE`).
+    None,
+    /// `<a:normAutofit/>` — shrink text on overflow (python-pptx `MSO_AUTO_SIZE.TEXT_TO_FIT_SHAPE`).
+    ShrinkText,
+    /// `<a:spAutoFit/>` — grow the shape to fit the text (python-pptx `MSO_AUTO_SIZE.SHAPE_TO_FIT_TEXT`).
+    ResizeShape,
+}
+
+impl AutoFit {
+    /// The OOXML child element for this autofit mode.
+    pub fn to_xml(self) -> &'static str {
+        match self {
+            AutoFit::None => "<a:noAutofit/>",
+            AutoFit::ShrinkText => "<a:normAutofit/>",
+            AutoFit::ResizeShape => "<a:spAutoFit/>",
+        }
+    }
+}
+
 /// A text frame containing paragraphs
 #[derive(Clone, Debug)]
 pub struct TextFrame {
@@ -14,6 +39,8 @@ pub struct TextFrame {
     pub margin_right: u32,
     pub margin_top: u32,
     pub margin_bottom: u32,
+    /// Autofit mode; `None` emits no autofit element (PowerPoint inherits the layout default).
+    pub autofit: Option<AutoFit>,
 }
 
 impl TextFrame {
@@ -27,6 +54,7 @@ impl TextFrame {
             margin_right: 91440,
             margin_top: 45720, // 0.05 inch
             margin_bottom: 45720,
+            autofit: None,
         }
     }
 
@@ -64,19 +92,37 @@ impl TextFrame {
         self
     }
 
+    /// Set the autofit mode (python-pptx `TextFrame.auto_size` parity)
+    pub fn autofit(mut self, autofit: AutoFit) -> Self {
+        self.autofit = Some(autofit);
+        self
+    }
+
     /// Generate XML for this text frame
     pub fn to_xml(&self) -> String {
         let wrap = if self.wrap { "square" } else { "none" };
 
-        let mut xml = format!(
-            r#"<p:txBody><a:bodyPr wrap="{}" lIns="{}" rIns="{}" tIns="{}" bIns="{}" anchor="{}"/><a:lstStyle/>"#,
-            wrap,
-            self.margin_left,
-            self.margin_right,
-            self.margin_top,
-            self.margin_bottom,
-            self.anchor.to_xml()
-        );
+        let body_pr = match self.autofit {
+            Some(fit) => format!(
+                r#"<a:bodyPr wrap="{wrap}" lIns="{}" rIns="{}" tIns="{}" bIns="{}" anchor="{}">{}</a:bodyPr>"#,
+                self.margin_left,
+                self.margin_right,
+                self.margin_top,
+                self.margin_bottom,
+                self.anchor.to_xml(),
+                fit.to_xml()
+            ),
+            None => format!(
+                r#"<a:bodyPr wrap="{wrap}" lIns="{}" rIns="{}" tIns="{}" bIns="{}" anchor="{}"/>"#,
+                self.margin_left,
+                self.margin_right,
+                self.margin_top,
+                self.margin_bottom,
+                self.anchor.to_xml()
+            ),
+        };
+
+        let mut xml = format!(r#"<p:txBody>{body_pr}<a:lstStyle/>"#);
 
         for para in &self.paragraphs {
             xml.push_str(&para.to_xml());
@@ -122,5 +168,42 @@ mod tests {
         assert!(xml.contains("anchor=\"ctr\""));
         assert!(xml.contains("Title"));
         assert!(xml.contains("Content"));
+    }
+
+    #[test]
+    fn autofit_emits_each_variant_as_first_body_pr_child() {
+        for (fit, element) in [
+            (AutoFit::None, "<a:noAutofit/>"),
+            (AutoFit::ShrinkText, "<a:normAutofit/>"),
+            (AutoFit::ResizeShape, "<a:spAutoFit/>"),
+        ] {
+            let xml = TextFrame::with_text("Overflowing body").autofit(fit).to_xml();
+            // Everything between the `<a:bodyPr …>` open tag and `</a:bodyPr>`
+            // is the element's child content — the autofit element must come
+            // first (schema order: `prstTxWarp?`, then the autofit choice).
+            let body_pr = xml
+                .split("<a:bodyPr ")
+                .nth(1)
+                .expect("bodyPr present")
+                .split("</a:bodyPr>")
+                .next()
+                .expect("bodyPr closed");
+            let children = body_pr
+                .split_once('>')
+                .map(|(_, rest)| rest)
+                .expect("bodyPr open tag closed");
+            assert!(
+                children.starts_with(element),
+                "{fit:?} must be the first bodyPr child, got: {children}"
+            );
+        }
+    }
+
+    #[test]
+    fn default_text_frame_emits_no_autofit_element() {
+        let xml = TextFrame::with_text("Plain").to_xml();
+        assert!(xml.contains("<a:bodyPr wrap=\"square\""));
+        assert!(xml.contains("anchor=\"t\"/>"));
+        assert!(!xml.contains("Autofit"));
     }
 }

@@ -1,7 +1,8 @@
 //! Slide layout implementations
 
 use super::common::{
-    SLIDE_FOOTER, SLIDE_HEADER, TitleContent, TitlePlacement, generate_title_shape,
+    SLIDE_FOOTER, SLIDE_HEADER, TitleContent, TitlePlacement, body_pr_element,
+    generate_title_shape,
 };
 use super::content::render_additional_content;
 use crate::core::escape_xml;
@@ -64,6 +65,7 @@ fn push_body_bullets(
         false,
         content.content_color.as_deref(),
     );
+    let body_pr = body_pr_element("wrap=\"square\" rtlCol=\"0\"", content.autofit);
 
     xml.push_str(&format!(
         r#"
@@ -82,7 +84,7 @@ fn push_body_bullets(
 <a:noFill/>
 </p:spPr>
 <p:txBody>
-<a:bodyPr wrap="square" rtlCol="0"/>
+{body_pr}
 <a:lstStyle/>"#
     ));
 
@@ -139,6 +141,7 @@ pub fn create_title_only_slide(
         TitlePlacement::new(457_200, 274_638, 8_230_200, 1_143_000),
         "l",     // align left
         "title", // placeholder type — fill the layout's title slot
+        content.autofit,
     );
 
     let mut xml = format!("{}\n{}", SLIDE_HEADER, title_shape);
@@ -169,6 +172,7 @@ pub fn create_section_header_slide(
         TitlePlacement::new(457_200, 1_600_200, 8_229_600, 1_828_800),
         "ctr",
         "title",
+        content.autofit,
     );
 
     let mut xml = format!("{}\n{}", SLIDE_HEADER, title_shape);
@@ -199,6 +203,7 @@ pub fn create_centered_title_slide(
         TitlePlacement::new(457_200, 2_743_200, 8_230_200, 1_371_600),
         "ctr",     // align center
         "ctrTitle",
+        content.autofit,
     );
 
     let mut xml = format!("{}\n{}", SLIDE_HEADER, title_shape);
@@ -227,6 +232,7 @@ pub fn create_title_and_big_content_slide(
     let title_text = escape_xml(&content.title);
 
     let mut xml = String::from(SLIDE_HEADER);
+    let title_body_pr = body_pr_element("wrap=\"square\" rtlCol=\"0\" anchor=\"ctr\"", content.autofit);
 
     // Title shape — fill the layout's title placeholder
     xml.push_str(&format!(
@@ -246,7 +252,7 @@ pub fn create_title_and_big_content_slide(
 <a:noFill/>
 </p:spPr>
 <p:txBody>
-<a:bodyPr wrap="square" rtlCol="0" anchor="ctr"/>
+{title_body_pr}
 <a:lstStyle/>
 <a:p>
 <a:pPr algn="l"/>
@@ -261,7 +267,8 @@ pub fn create_title_and_big_content_slide(
 
     // Content — fill the layout's body placeholder (idx="1")
     if !content.bullets.is_empty() || !content.content.is_empty() {
-        xml.push_str(
+        let body_body_pr = body_pr_element("wrap=\"square\" rtlCol=\"0\"", content.autofit);
+        xml.push_str(&format!(
             r#"
 <p:sp>
 <p:nvSpPr>
@@ -278,9 +285,9 @@ pub fn create_title_and_big_content_slide(
 <a:noFill/>
 </p:spPr>
 <p:txBody>
-<a:bodyPr wrap="square" rtlCol="0"/>
-<a:lstStyle/>"#,
-        );
+{body_body_pr}
+<a:lstStyle/>"#
+        ));
 
         let default_props = ExtendedTextProps::with_basic(
             content_size,
@@ -337,6 +344,7 @@ pub fn create_two_column_slide(
     let title_text = escape_xml(&content.title);
 
     let mut xml = String::from(SLIDE_HEADER);
+    let title_body_pr = body_pr_element("wrap=\"square\" rtlCol=\"0\" anchor=\"ctr\"", content.autofit);
 
     // Title — fill the layout's title placeholder
     xml.push_str(&format!(
@@ -356,7 +364,7 @@ pub fn create_two_column_slide(
 <a:noFill/>
 </p:spPr>
 <p:txBody>
-<a:bodyPr wrap="square" rtlCol="0" anchor="ctr"/>
+{title_body_pr}
 <a:lstStyle/>
 <a:p>
 <a:pPr algn="l"/>
@@ -389,7 +397,8 @@ pub fn create_two_column_slide(
         let mid = bullet_count.div_ceil(2);
 
         // Left column — fill the layout's body placeholder idx="1"
-        xml.push_str(
+        let left_body_pr = body_pr_element("wrap=\"square\" rtlCol=\"0\"", content.autofit);
+        xml.push_str(&format!(
             r#"
 <p:sp>
 <p:nvSpPr>
@@ -406,9 +415,9 @@ pub fn create_two_column_slide(
 <a:noFill/>
 </p:spPr>
 <p:txBody>
-<a:bodyPr wrap="square" rtlCol="0"/>
-<a:lstStyle/>"#,
-        );
+{left_body_pr}
+<a:lstStyle/>"#
+        ));
 
         if use_styled_bullets {
             for bullet in &content.bullets[..mid] {
@@ -432,7 +441,8 @@ pub fn create_two_column_slide(
 
         // Right column — fill the layout's body placeholder idx="2"
         if mid < bullet_count {
-            xml.push_str(
+            let right_body_pr = body_pr_element("wrap=\"square\" rtlCol=\"0\"", content.autofit);
+            xml.push_str(&format!(
                 r#"
 <p:sp>
 <p:nvSpPr>
@@ -449,9 +459,9 @@ pub fn create_two_column_slide(
 <a:noFill/>
 </p:spPr>
 <p:txBody>
-<a:bodyPr wrap="square" rtlCol="0"/>
-<a:lstStyle/>"#,
-            );
+{right_body_pr}
+<a:lstStyle/>"#
+            ));
 
             if use_styled_bullets {
                 for bullet in &content.bullets[mid..] {
@@ -499,6 +509,7 @@ pub fn create_title_and_content_slide(
     let title_text = escape_xml(&content.title);
 
     let mut xml = String::from(SLIDE_HEADER);
+    let title_body_pr = body_pr_element("wrap=\"square\" rtlCol=\"0\" anchor=\"ctr\"", content.autofit);
 
     // Title — fill the layout's title placeholder
     xml.push_str(&format!(
@@ -518,7 +529,7 @@ pub fn create_title_and_content_slide(
 <a:noFill/>
 </p:spPr>
 <p:txBody>
-<a:bodyPr wrap="square" rtlCol="0" anchor="ctr"/>
+{title_body_pr}
 <a:lstStyle/>
 <a:p>
 <a:pPr algn="l"/>

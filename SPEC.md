@@ -175,7 +175,15 @@ SlideContent::new("Title")
     .with_shapes(shapes)          // Add shapes
     .add_image(image)             // Add image
     .add_chart(chart)             // Add chart
+    .autofit(AutoFit::ShrinkText) // Shrink overflowing title/body text (default: off)
 ```
+
+`autofit(AutoFit)` applies python-pptx `TextFrame.auto_size` semantics to the slide's
+title and body text frames: `AutoFit::None` → `<a:noAutofit/>`, `AutoFit::ShrinkText` →
+`<a:normAutofit/>`, `AutoFit::ResizeShape` → `<a:spAutoFit/>`. The element is emitted as
+the first child of `<a:bodyPr>`; when unset no autofit element is emitted and the output
+is byte-identical to pre-autofit decks. `TextFrame::autofit(AutoFit)` does the same for
+standalone text frames.
 
 #### SlideLayout
 
@@ -214,7 +222,20 @@ Shape::new(ShapeType::Rectangle, x, y, width, height)
 | Stars | Star4, Star5, Star6, Star8, Star12, Star16, Star24, Star32 |
 | Callouts | RoundedRectCallout, WedgeCallout, CloudCallout |
 | Flowchart | Process, Decision, Data, Document, Terminator |
+| Custom geometry | Freeform (via `FreeformBuilder`, emitted as `<a:custGeom>`) |
 | Other | Heart, Lightning, Moon, Sun, Cloud |
+
+#### Freeform (custom geometry)
+
+```rust
+// Arbitrary polyline from absolute EMU points; the shape is positioned at the
+// bounding-box top-left and path points are normalized into local coordinates.
+let triangle = FreeformBuilder::new(914_400, 914_400)
+    .add_line_segments(&[(2_743_200, 914_400), (1_828_800, 2_743_200)])
+    .close_path()                 // append <a:close/> (optional)
+    .build()?;                    // Result<Shape>; rejects <2 points / zero-area bbox
+// Emitted as <a:custGeom><a:pathLst><a:path w="…" h="…"><a:moveTo/>…</a:path></a:pathLst></a:custGeom>
+```
 
 #### Connector
 

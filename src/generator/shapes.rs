@@ -147,6 +147,11 @@ pub enum ShapeType {
     Bracket,
     Plus,
     Minus,
+
+    /// Custom polyline geometry built by [`crate::generator::FreeformBuilder`];
+    /// emitted as `<a:custGeom>` (no preset). Only meaningful together with
+    /// `Shape::custom_geometry`.
+    Freeform,
 }
 
 impl ShapeType {
@@ -285,6 +290,9 @@ impl ShapeType {
             ShapeType::Bracket => "leftBracket",
             ShapeType::Plus => "mathPlus",
             ShapeType::Minus => "mathMinus",
+            // No preset: emitted as <a:custGeom> when custom_geometry is set;
+            // an empty preset name makes shapes_xml skip <a:prstGeom> entirely.
+            ShapeType::Freeform => "",
         }
     }
 
@@ -420,6 +428,7 @@ impl ShapeType {
             ShapeType::Bracket => "Bracket",
             ShapeType::Plus => "Plus",
             ShapeType::Minus => "Minus",
+            ShapeType::Freeform => "Freeform",
         }
     }
 }
@@ -572,6 +581,7 @@ impl ShapeLine {
 }
 
 use crate::core::{Dimension, ElementSized, Positioned};
+use crate::generator::freeform::CustomGeometry;
 
 /// Shape definition
 #[derive(Clone, Debug)]
@@ -591,6 +601,9 @@ pub struct Shape {
     pub rotation: Option<i32>,
     /// Optional hyperlink
     pub hyperlink: Option<crate::generator::hyperlinks::Hyperlink>,
+    /// Custom polyline geometry (`<a:custGeom>`); set by `FreeformBuilder`.
+    /// When present it replaces the `<a:prstGeom>` preset emission.
+    pub custom_geometry: Option<CustomGeometry>,
 }
 
 impl Shape {
@@ -609,6 +622,7 @@ impl Shape {
             id: None,
             rotation: None,
             hyperlink: None,
+            custom_geometry: None,
         }
     }
 
