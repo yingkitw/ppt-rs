@@ -46,7 +46,7 @@ Changelog = "https://github.com/yingkitw/ppt-rs/releases"
 manifest-path = "Cargo.toml"
 python-source = "python"
 module-name = "ppt_rs._native"
-features = ["python"]
+features = ["python", "pyo3/extension-module"]
 
 [tool.pytest.ini_options]
 testpaths = ["python/tests"]

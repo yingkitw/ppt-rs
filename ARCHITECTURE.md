@@ -299,6 +299,8 @@ The project employs a layered testing strategy with 1319 source-declared tests:
 - **Parser fuzzing** — `cargo +nightly fuzz run read_pptx -- -max_total_time=300`; the `fuzz/` crate seeds mutations from `fuzz/corpus/read_pptx/`
 - **Online video media** — `SlideContent::add_youtube()` writes external video/media relationships and a poster image; generation downloads no media and needs no network access
 
+Gates are enforced locally before release; no CI workflow is committed. `rustfmt` is deliberately not a gate: the codebase uses a project-specific import order that `cargo fmt` would rewrite.
+
 ### Running Tests
 
 ```bash
@@ -309,6 +311,11 @@ cargo test --doc        # Doc tests
 cargo clippy --all-features --all-targets -- -D warnings
 cargo test --test docs_sync
 ```
+
+> `cargo test --all-features` includes the `python` feature. The crate builds
+> PyO3 **without** `extension-module` (maturin adds that flag for wheel
+> builds), so the test binaries link against libpython — install the Python
+> development headers (`python3-dev` on Linux) in CI. See MEMORY.md.
 
 ## Performance Characteristics
 

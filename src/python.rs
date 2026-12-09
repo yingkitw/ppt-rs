@@ -125,13 +125,13 @@ fn slides_from_py(slides: &Bound<'_, PyList>) -> PyResult<Vec<SlideContent>> {
 }
 
 #[pyfunction]
-fn version() -> &'static str {
+pub fn version() -> &'static str {
     crate::VERSION
 }
 
 #[pyfunction]
 #[pyo3(signature = (markdown, title=None))]
-fn markdown_to_pptx(markdown: &str, title: Option<String>) -> PyResult<Vec<u8>> {
+pub fn markdown_to_pptx(markdown: &str, title: Option<String>) -> PyResult<Vec<u8>> {
     let slides =
         crate::cli::parse_markdown(markdown).map_err(map_parse_err)?;
     if slides.is_empty() {
@@ -143,7 +143,7 @@ fn markdown_to_pptx(markdown: &str, title: Option<String>) -> PyResult<Vec<u8>> 
 
 #[pyfunction]
 #[pyo3(signature = (html, title=None))]
-fn html_to_pptx(html: &str, title: Option<String>) -> PyResult<Vec<u8>> {
+pub fn html_to_pptx(html: &str, title: Option<String>) -> PyResult<Vec<u8>> {
     let slides = parse_html(html).map_err(map_parse_err)?;
     if slides.is_empty() {
         return Err(PyValueError::new_err("HTML produced no slides"));
@@ -154,7 +154,7 @@ fn html_to_pptx(html: &str, title: Option<String>) -> PyResult<Vec<u8>> {
 
 #[pyfunction]
 #[pyo3(signature = (title, slides))]
-fn create_presentation(title: &str, slides: &Bound<'_, PyList>) -> PyResult<Vec<u8>> {
+pub fn create_presentation(title: &str, slides: &Bound<'_, PyList>) -> PyResult<Vec<u8>> {
     let slide_models = slides_from_py(slides)?;
     if slide_models.is_empty() {
         return Err(PyValueError::new_err("slides must not be empty"));
@@ -163,13 +163,13 @@ fn create_presentation(title: &str, slides: &Bound<'_, PyList>) -> PyResult<Vec<
 }
 
 #[pyfunction]
-fn validate_pptx<'py>(py: Python<'py>, data: &[u8]) -> PyResult<Bound<'py, PyDict>> {
+pub fn validate_pptx<'py>(py: Python<'py>, data: &[u8]) -> PyResult<Bound<'py, PyDict>> {
     let report = validate_package_bytes(data);
     report_to_dict(py, &report)
 }
 
 #[pyfunction]
-fn extract_text(data: &[u8]) -> PyResult<Vec<Vec<String>>> {
+pub fn extract_text(data: &[u8]) -> PyResult<Vec<Vec<String>>> {
     extract_slide_texts_from_bytes(data).map_err(map_err)
 }
 

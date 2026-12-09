@@ -128,6 +128,10 @@ Console script: `ppt-rs md2ppt …`, `ppt-rs html2ppt …` (same names as Rust C
 
 Build: `maturin build --release --features python`. Publish: `maturin upload` after building wheels/sdist (no GitHub Actions).
 
+**Feature split (link strategy)**: the crate's `python` feature depends on `pyo3` *without* `extension-module`, so `cargo test --all-features` links against libpython instead of leaving CPython symbols unresolved in test executables. `[tool.maturin] features = ["python", "pyo3/extension-module"]` re-adds the flag for wheel builds; maturin merges the CLI `--features` with the pyproject list, so `maturin build --release --features python` still yields a real extension module.
+
+Rust-level coverage (no maturin/pytest needed): `cargo test --features python --test python_bindings_test` — 8 tests covering `version`, `markdown_to_pptx`, `html_to_pptx`, `create_presentation`, `validate_pptx`, and `extract_text`.
+
 ### Prelude Module
 
 The prelude provides a simplified API:

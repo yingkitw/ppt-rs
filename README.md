@@ -619,6 +619,8 @@ maturin develop --features python
 pytest python/tests
 ```
 
+`maturin` adds `pyo3/extension-module` (from `[tool.maturin] features`) so the wheel is a real extension module; the Rust crate itself builds PyO3 without that flag, which keeps `cargo test --features python` linkable. The same binding functions are covered from Rust by `cargo test --features python --test python_bindings_test`.
+
 Publish wheels manually: `maturin build --release --features python -o dist`, then `maturin upload` (PyPI token in env).
 
 ### Rust (crates.io)

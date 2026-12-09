@@ -1,6 +1,6 @@
 # TODO - ppt-rs
 
-**Tests**: 802 inline / 517 integration = 1319 total | **Warnings**: 1 pre-existing unused-import warning in `tests/pipeline_test.rs` | **Clippy**: default all-targets passes with known lint classes allowed; strict all-feature checks report pre-existing lints in `slide_render.rs`, `python.rs`, `pipeline_test.rs`, and `examples/readme_assets.rs` | **Version**: 0.2.38
+**Tests**: 802 inline / 525 integration = 1327 total | **Warnings**: none in the lib; strict `cargo clippy --all-features --all-targets -- -D warnings` is the enforced gate | **Clippy**: strict `-D warnings` gate run locally before release; no CI workflow is committed | **Version**: 0.2.38
 
 ## Active
 
@@ -98,6 +98,7 @@ Fresh sweep of python-pptx (`user/quickstart.html`, `user/presentations.html`, `
 
 ## Done (2026-12-09)
 
+- **PyO3 all-features test linking** — the `extension-module` feature moved out of the crate's `pyo3` dependency and into `[tool.maturin] features`, so wheel builds still get a real extension module while `cargo test --all-features` links against libpython instead of unresolved CPython symbols. `cargo test --all-features` now builds, links, and runs (lib + integration + doctests). Rust-level binding coverage added in `tests/python_bindings_test.rs` (8 tests) so the Python surface is covered without a maturin/pytest toolchain.
 - **Table auto-paging** — `Presentation::add_table_pages(title, table_builder, header_rows)` splits rows by available slide height, repeats the requested leading rows, and defaults below the title. It uses explicit row heights or a 400,000-EMU default; it does not estimate wrapped text. The 100-row integration test round-trips all values and passes package validation.
 - **YouTube embeds** — `SlideContent::add_youtube(url)` accepts HTTPS short/watch/embed URLs, writes external video/media relationships plus a poster (without downloading media), and passes relationship/package-validation tests. Playback requires supported PowerPoint and Internet access.
 - **Web2MD TLS build** — enabled the optional dependency's Rustls backend so `cargo check --all-features` compiles without disabling certificate verification by default.
@@ -119,7 +120,7 @@ Fresh sweep of python-pptx (`user/quickstart.html`, `user/presentations.html`, `
 ## Technical Debt
 
 ### Code Quality
-- [ ] **PyO3 all-features test linking** — `cargo test --all-features` fails on macOS because `extension-module` leaves CPython symbols unresolved in test executables. Add a testable feature/link strategy or document a supported split test matrix; keep `cargo check --all-features` green.
+- [x] **PyO3 all-features test linking** — `cargo test --all-features` failed on macOS because `extension-module` left CPython symbols unresolved in test executables. Fixed by moving `extension-module` out of the crate dependency and into `[tool.maturin] features` (wheel builds keep the extension module; test builds link libpython). `cargo test --all-features` now links and runs; `tests/python_bindings_test.rs` covers the binding surface from Rust.
 - [x] Profile memory usage with large presentations (100+ slides)
 - [x] Review XML generation patterns — some modules use string concat instead of structured builders
 - [x] Consolidate table cell formatting logic (potential DRY opportunity)
