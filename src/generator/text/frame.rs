@@ -29,6 +29,39 @@ impl AutoFit {
     }
 }
 
+/// Text frame insets in EMU (python-pptx `TextFrame.margin_left/right/top/bottom`
+/// parity; OOXML `lIns`/`rIns`/`tIns`/`bIns` on `<a:bodyPr>`).
+///
+/// PowerPoint's defaults are 91440 EMU (0.1") left/right and 45720 EMU (0.05")
+/// top/bottom; unset insets emit no attributes so those defaults apply.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TextInsets {
+    pub left: u32,
+    pub right: u32,
+    pub top: u32,
+    pub bottom: u32,
+}
+
+impl TextInsets {
+    /// Create insets from EMU values.
+    pub fn new(left: u32, right: u32, top: u32, bottom: u32) -> Self {
+        TextInsets {
+            left,
+            right,
+            top,
+            bottom,
+        }
+    }
+
+    /// The OOXML attribute string for these insets (leading space included).
+    pub(crate) fn to_attrs(self) -> String {
+        format!(
+            " lIns=\"{}\" rIns=\"{}\" tIns=\"{}\" bIns=\"{}\"",
+            self.left, self.right, self.top, self.bottom
+        )
+    }
+}
+
 /// A text frame containing paragraphs
 #[derive(Clone, Debug)]
 pub struct TextFrame {
@@ -205,5 +238,14 @@ mod tests {
         assert!(xml.contains("<a:bodyPr wrap=\"square\""));
         assert!(xml.contains("anchor=\"t\"/>"));
         assert!(!xml.contains("Autofit"));
+    }
+
+    #[test]
+    fn text_insets_render_as_body_pr_attributes() {
+        let insets = TextInsets::new(0, 200_000, 100_000, 300_000);
+        assert_eq!(
+            insets.to_attrs(),
+            " lIns=\"0\" rIns=\"200000\" tIns=\"100000\" bIns=\"300000\""
+        );
     }
 }

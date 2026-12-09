@@ -93,7 +93,7 @@ pub use table::{
 pub use template::PptxTemplate;
 pub use text::{
     AutoFit, FormattedText, Paragraph, RtlLanguage, RtlTextProps, Run, TextAlign, TextAnchor,
-    TextDirection, TextFormat, TextFrame,
+    TextDirection, TextFormat, TextFrame, TextInsets,
 };
 
 // New element exports

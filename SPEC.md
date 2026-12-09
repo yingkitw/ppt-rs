@@ -176,6 +176,7 @@ SlideContent::new("Title")
     .add_image(image)             // Add image
     .add_chart(chart)             // Add chart
     .autofit(AutoFit::ShrinkText) // Shrink overflowing title/body text (default: off)
+    .text_insets(TextInsets::new(0, 0, 45720, 45720)) // Custom EMU insets (default: PowerPoint's 91440/45720)
 ```
 
 `autofit(AutoFit)` applies python-pptx `TextFrame.auto_size` semantics to the slide's
@@ -184,6 +185,10 @@ title and body text frames: `AutoFit::None` → `<a:noAutofit/>`, `AutoFit::Shri
 the first child of `<a:bodyPr>`; when unset no autofit element is emitted and the output
 is byte-identical to pre-autofit decks. `TextFrame::autofit(AutoFit)` does the same for
 standalone text frames.
+
+`text_insets(TextInsets)` sets python-pptx `TextFrame.margin_*` parity insets (EMU
+`lIns`/`rIns`/`tIns`/`bIns` attributes) on the same title/body frames; when unset no
+inset attributes are emitted and PowerPoint's standard defaults apply.
 
 #### SlideLayout
 

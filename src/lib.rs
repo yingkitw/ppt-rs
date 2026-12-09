@@ -106,7 +106,7 @@ pub use generator::{
     create_pptx_to_writer, create_pptx_with_content, create_pptx_with_content_to_writer,
     create_pptx_with_settings, create_pptx_with_template,
 };
-pub use generator::{CustomGeometry, FreeformBuilder};
+pub use generator::{CustomGeometry, FreeformBuilder, TextInsets};
 
 // Export convenience types for new capabilities
 pub use export::image_export::{

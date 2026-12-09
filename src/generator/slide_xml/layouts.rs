@@ -65,7 +65,7 @@ fn push_body_bullets(
         false,
         content.content_color.as_deref(),
     );
-    let body_pr = body_pr_element("wrap=\"square\" rtlCol=\"0\"", content.autofit);
+    let body_pr = body_pr_element("wrap=\"square\" rtlCol=\"0\"", content.text_insets, content.autofit);
 
     xml.push_str(&format!(
         r#"
@@ -142,6 +142,7 @@ pub fn create_title_only_slide(
         "l",     // align left
         "title", // placeholder type — fill the layout's title slot
         content.autofit,
+        content.text_insets,
     );
 
     let mut xml = format!("{}\n{}", SLIDE_HEADER, title_shape);
@@ -173,6 +174,7 @@ pub fn create_section_header_slide(
         "ctr",
         "title",
         content.autofit,
+        content.text_insets,
     );
 
     let mut xml = format!("{}\n{}", SLIDE_HEADER, title_shape);
@@ -204,6 +206,7 @@ pub fn create_centered_title_slide(
         "ctr",     // align center
         "ctrTitle",
         content.autofit,
+        content.text_insets,
     );
 
     let mut xml = format!("{}\n{}", SLIDE_HEADER, title_shape);
@@ -232,7 +235,7 @@ pub fn create_title_and_big_content_slide(
     let title_text = escape_xml(&content.title);
 
     let mut xml = String::from(SLIDE_HEADER);
-    let title_body_pr = body_pr_element("wrap=\"square\" rtlCol=\"0\" anchor=\"ctr\"", content.autofit);
+    let title_body_pr = body_pr_element("wrap=\"square\" rtlCol=\"0\" anchor=\"ctr\"", content.text_insets, content.autofit);
 
     // Title shape — fill the layout's title placeholder
     xml.push_str(&format!(
@@ -267,7 +270,7 @@ pub fn create_title_and_big_content_slide(
 
     // Content — fill the layout's body placeholder (idx="1")
     if !content.bullets.is_empty() || !content.content.is_empty() {
-        let body_body_pr = body_pr_element("wrap=\"square\" rtlCol=\"0\"", content.autofit);
+        let body_body_pr = body_pr_element("wrap=\"square\" rtlCol=\"0\"", content.text_insets, content.autofit);
         xml.push_str(&format!(
             r#"
 <p:sp>
@@ -344,7 +347,7 @@ pub fn create_two_column_slide(
     let title_text = escape_xml(&content.title);
 
     let mut xml = String::from(SLIDE_HEADER);
-    let title_body_pr = body_pr_element("wrap=\"square\" rtlCol=\"0\" anchor=\"ctr\"", content.autofit);
+    let title_body_pr = body_pr_element("wrap=\"square\" rtlCol=\"0\" anchor=\"ctr\"", content.text_insets, content.autofit);
 
     // Title — fill the layout's title placeholder
     xml.push_str(&format!(
@@ -397,7 +400,7 @@ pub fn create_two_column_slide(
         let mid = bullet_count.div_ceil(2);
 
         // Left column — fill the layout's body placeholder idx="1"
-        let left_body_pr = body_pr_element("wrap=\"square\" rtlCol=\"0\"", content.autofit);
+        let left_body_pr = body_pr_element("wrap=\"square\" rtlCol=\"0\"", content.text_insets, content.autofit);
         xml.push_str(&format!(
             r#"
 <p:sp>
@@ -441,7 +444,7 @@ pub fn create_two_column_slide(
 
         // Right column — fill the layout's body placeholder idx="2"
         if mid < bullet_count {
-            let right_body_pr = body_pr_element("wrap=\"square\" rtlCol=\"0\"", content.autofit);
+            let right_body_pr = body_pr_element("wrap=\"square\" rtlCol=\"0\"", content.text_insets, content.autofit);
             xml.push_str(&format!(
                 r#"
 <p:sp>
@@ -509,7 +512,7 @@ pub fn create_title_and_content_slide(
     let title_text = escape_xml(&content.title);
 
     let mut xml = String::from(SLIDE_HEADER);
-    let title_body_pr = body_pr_element("wrap=\"square\" rtlCol=\"0\" anchor=\"ctr\"", content.autofit);
+    let title_body_pr = body_pr_element("wrap=\"square\" rtlCol=\"0\" anchor=\"ctr\"", content.text_insets, content.autofit);
 
     // Title — fill the layout's title placeholder
     xml.push_str(&format!(

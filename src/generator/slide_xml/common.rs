@@ -1,6 +1,6 @@
 //! Common XML templates and utilities for slide generation
 
-use crate::generator::text::AutoFit;
+use crate::generator::text::{AutoFit, TextInsets};
 use crate::generator::theme_xml::layout_rel_target;
 
 /// Build a `<a:bodyPr>` element with an optional autofit child.
@@ -8,7 +8,15 @@ use crate::generator::theme_xml::layout_rel_target;
 /// The autofit element must be the first child of `<a:bodyPr>` (schema order:
 /// `prstTxWarp?`, then the autofit choice). When no autofit is set the element
 /// stays self-closing, byte-identical to the pre-autofit output.
-pub(crate) fn body_pr_element(attrs: &str, autofit: Option<AutoFit>) -> String {
+pub(crate) fn body_pr_element(
+    attrs: &str,
+    insets: Option<TextInsets>,
+    autofit: Option<AutoFit>,
+) -> String {
+    let attrs = match insets {
+        Some(insets) => format!("{attrs}{}", insets.to_attrs()),
+        None => attrs.to_string(),
+    };
     match autofit {
         Some(fit) => format!("<a:bodyPr {attrs}>{}</a:bodyPr>", fit.to_xml()),
         None => format!("<a:bodyPr {attrs}/>"),
@@ -104,6 +112,7 @@ pub fn generate_title_shape(
     align: &str,
     ph_type: &str,
     autofit: Option<AutoFit>,
+    insets: Option<TextInsets>,
 ) -> String {
     let TitleContent { text: title_text, props: title_props } = content;
     let TitlePlacement { x, y, width, height } = placement;
@@ -134,6 +143,10 @@ pub fn generate_title_shape(
 </a:p>
 </p:txBody>
 </p:sp>"#,
-        body_pr_element("wrap=\"square\" rtlCol=\"0\" anchor=\"ctr\"", autofit)
+        body_pr_element(
+            "wrap=\"square\" rtlCol=\"0\" anchor=\"ctr\"",
+            insets,
+            autofit,
+        )
     )
 }

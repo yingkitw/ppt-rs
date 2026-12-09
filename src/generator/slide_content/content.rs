@@ -7,7 +7,7 @@ use crate::generator::images::Image;
 use crate::generator::media::{Audio, Video};
 use crate::generator::shapes::Shape;
 use crate::generator::table::Table;
-use crate::generator::text::AutoFit;
+use crate::generator::text::{AutoFit, TextInsets};
 
 use super::bullet::{BulletPoint, BulletStyle};
 use super::code_block::CodeBlock;
@@ -64,6 +64,10 @@ pub struct SlideContent {
     /// Text autofit applied to this slide's title and body text frames;
     /// `None` emits no autofit element (PowerPoint inherits the layout default).
     pub autofit: Option<AutoFit>,
+    /// Text frame insets (EMU) applied to this slide's title and body text
+    /// frames; `None` emits no inset attributes (PowerPoint's 91440/45720
+    /// defaults apply).
+    pub text_insets: Option<TextInsets>,
 }
 
 impl SlideContent {
@@ -101,6 +105,7 @@ impl SlideContent {
             comments: SlideComments::default(),
             content_body_y: None,
             autofit: None,
+            text_insets: None,
         }
     }
 
@@ -108,6 +113,13 @@ impl SlideContent {
     /// frames (python-pptx `TextFrame.auto_size` parity).
     pub fn autofit(mut self, autofit: AutoFit) -> Self {
         self.autofit = Some(autofit);
+        self
+    }
+
+    /// Set the text frame insets (EMU) applied to this slide's title and body
+    /// text frames (python-pptx `TextFrame.margin_*` parity).
+    pub fn text_insets(mut self, insets: TextInsets) -> Self {
+        self.text_insets = Some(insets);
         self
     }
 
