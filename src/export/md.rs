@@ -198,8 +198,8 @@ pub fn export_to_markdown_with_options(
             for code_block in &slide.code_blocks {
                 md.push_str(&format!(
                     "```{lang}\n{code}\n```\n\n",
-                    lang = &code_block.language,
-                    code = &code_block.code
+                    lang = code_block.language,
+                    code = code_block.code
                 ));
             }
         }

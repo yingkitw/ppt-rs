@@ -22,7 +22,7 @@ fn truncate_text(text: &str, max_len: usize) -> String {
         }
     }
 
-    format!("{}...", &text[..end].trim_end())
+    format!("{}...", text[..end].trim_end())
 }
 
 /// Options for conversion

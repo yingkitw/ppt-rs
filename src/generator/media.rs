@@ -338,12 +338,11 @@ fn youtube_embed_url(url: &str) -> Option<String> {
         "youtube.com" | "youtube-nocookie.com" => {
             if let Some(path) = path.strip_prefix("embed/") {
                 path.split(['/', '?']).next()?
-            } else if let Some(query) = path.strip_prefix("watch?") {
+            } else {
+                let query = path.strip_prefix("watch?")?;
                 query
                     .split('&')
                     .find_map(|parameter| parameter.strip_prefix("v="))?
-            } else {
-                return None;
             }
         }
         _ => return None,
