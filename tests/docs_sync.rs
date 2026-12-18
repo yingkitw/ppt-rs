@@ -3,6 +3,10 @@
 //! When these tests fail, update the DOC (AGENTS.md structure / TODO.md test
 //! counts) — not this file. AGENTS.md Step 9 (Update Documentation) is the
 //! workflow that keeps them green.
+//!
+//! Gates that read the uncommitted agent docs (`AGENTS.md`, `MEMORY.md`,
+//! both in `.gitignore`) skip with a message when those files are absent —
+//! e.g. a fresh CI checkout — and enforce fully in local development.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -59,10 +63,27 @@ fn leading_int(text: &str, marker: &str) -> usize {
         .unwrap_or_else(|_| panic!("no integer before '{marker}'"))
 }
 
+/// AGENTS.md and MEMORY.md are deliberately uncommitted (`.gitignore`) — they
+/// are agent-local workflow docs. Gates that read them can only run where they
+/// exist (local dev); on a fresh CI checkout the files are absent, so the gate
+/// skips with an explicit message instead of failing the suite. The gates that
+/// read committed docs (TODO/README/ARCHITECTURE/SPEC) always run.
+fn skip_if_uncommitted_doc(rel: &str) -> Option<String> {
+    match fs::read_to_string(root().join(rel)) {
+        Ok(text) => Some(text),
+        Err(_) => {
+            eprintln!("skipped: {rel} is uncommitted (.gitignore) — agent-local doc gate");
+            None
+        }
+    }
+}
+
 #[test]
 fn agents_md_structure_lists_every_module() {
     let lib = read("src/lib.rs");
-    let agents = read("AGENTS.md");
+    let Some(agents) = skip_if_uncommitted_doc("AGENTS.md") else {
+        return;
+    };
     let missing: Vec<String> = lib
         .lines()
         .filter_map(|l| {
@@ -244,7 +265,10 @@ fn mcp_tools_are_documented_consistently() {
     // MEMORY records the current count as 12; bump both sides together if a
     // tool is added/removed. The point of this gate is to make any drift
     // between code and the MEMORY/README narrative a `cargo test` failure.
-    let mem = read("MEMORY.md");
+    // MEMORY.md is uncommitted (.gitignore): enforce where present, skip on CI.
+    let Some(mem) = skip_if_uncommitted_doc("MEMORY.md") else {
+        return;
+    };
     // Look for the markdown section header `### MCP tool count: N (…)` —
     // a literal digit must follow the colon, otherwise this gate will match
     // its own description text ("MCP tool count: N" with the letter N).
