@@ -1,6 +1,7 @@
 # ppt-rs
 
 [![Crates.io](https://img.shields.io/crates/v/ppt-rs?label=crates.io)](https://crates.io/crates/ppt-rs)
+[![CI](https://github.com/yingkitw/ppt-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/yingkitw/ppt-rs/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/ppt-rs?label=PyPI)](https://pypi.org/project/ppt-rs/)
 [![Docs.rs](https://docs.rs/ppt-rs/badge.svg)](https://docs.rs/ppt-rs)
 [![License](https://img.shields.io/github/license/yingkitw/ppt-rs?label=Apache-2.0)](https://github.com/yingkitw/ppt-rs/blob/main/LICENSE)

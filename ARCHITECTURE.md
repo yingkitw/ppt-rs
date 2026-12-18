@@ -299,7 +299,7 @@ The project employs a layered testing strategy with 1319 source-declared tests:
 - **Parser fuzzing** — `cargo +nightly fuzz run read_pptx -- -max_total_time=300`; the `fuzz/` crate seeds mutations from `fuzz/corpus/read_pptx/`
 - **Online video media** — `SlideContent::add_youtube()` writes external video/media relationships and a poster image; generation downloads no media and needs no network access
 
-Gates are enforced locally before release; no CI workflow is committed. `rustfmt` is deliberately not a gate: the codebase uses a project-specific import order that `cargo fmt` would rewrite.
+Gates are enforced by GitHub Actions CI (`.github/workflows/ci.yml`, re-added at maintainer request on push to main / PR): `cargo test --all-features` and `cargo clippy --all-features --all-targets -- -D warnings` on `ubuntu-latest` (stable). `rustfmt` is deliberately not a gate: the codebase uses a project-specific import order that `cargo fmt` would rewrite.
 
 ### Running Tests
 
