@@ -20,7 +20,7 @@ jobs:
     name: test + clippy (all features)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -33,3 +33,18 @@ jobs:
 
       - name: Clippy (strict)
         run: cargo clippy --all-features --all-targets -- -D warnings
+
+  msrv:
+    name: MSRV 1.89 check (all features)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.89"
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Check (all features)
+        run: cargo check --all-features

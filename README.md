@@ -5,7 +5,7 @@
 [![PyPI](https://img.shields.io/pypi/v/ppt-rs?label=PyPI)](https://pypi.org/project/ppt-rs/)
 [![Docs.rs](https://docs.rs/ppt-rs/badge.svg)](https://docs.rs/ppt-rs)
 [![License](https://img.shields.io/github/license/yingkitw/ppt-rs?label=Apache-2.0)](https://github.com/yingkitw/ppt-rs/blob/main/LICENSE)
-[![MSRV](https://img.shields.io/badge/MSRV-1.85-333?logo=rust)](https://github.com/yingkitw/ppt-rs/blob/main/Cargo.toml)
+[![MSRV](https://img.shields.io/badge/MSRV-1.89-333?logo=rust)](https://github.com/yingkitw/ppt-rs/blob/main/Cargo.toml)
 [![Pure Rust](https://img.shields.io/badge/runtime-pure%20Rust-orange?logo=rust)](https://github.com/yingkitw/ppt-rs#readme)
 [![GitHub release](https://img.shields.io/github/v/release/yingkitw/ppt-rs?include_prereleases)](https://github.com/yingkitw/ppt-rs/releases)
 [![GitHub last commit](https://img.shields.io/github/last-commit/yingkitw/ppt-rs)](https://github.com/yingkitw/ppt-rs/commits/main/)

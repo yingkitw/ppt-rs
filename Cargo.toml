@@ -2,6 +2,7 @@
 name = "ppt-rs"
 version = "0.2.39"
 edition = "2021"
+rust-version = "1.89"
 authors = ["Ying Kit WONG"]
 description = "Markdown → PowerPoint in pure Rust: create, read, update, and validate .pptx (CLI md2ppt, library API, optional MCP)."
 license = "Apache-2.0"
